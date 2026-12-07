@@ -29,10 +29,10 @@ const opened = ref(null);
       </template>
       <template v-else>
         <h2>Dear <i>{{ data.name }},</i></h2>
-        <p>We’ve saved you a seat. Please leave your details to let us know you’ll be there.</p>
+        <p>We’ve saved you a seat. Type CONFIRMED below to let us know you’ll be there.</p>
         <form method="post"><input type="hidden" name="_token" :value="csrf">
-          <label>Full name<input name="guest_name" autocomplete="name" maxlength="150" :value="old.guest_name ?? data.name" required></label>
-          <label>Email address<input type="email" name="email" autocomplete="email" maxlength="254" :value="old.email" required></label>
+          <label>Attendance confirmation<input name="confirmation" placeholder="CONFIRMED" pattern="CONFIRMED" title="Type CONFIRMED in capital letters" autocapitalize="characters" spellcheck="false" :value="old.confirmation" required></label>
+          <label>Email address (optional)<input type="email" name="email" autocomplete="email" maxlength="254" :value="old.email"></label>
           <p v-for="error in errors" :key="error" role="alert">{{ error }}</p>
           <button>Confirm my attendance <span>↗</span></button>
         </form>
@@ -58,6 +58,7 @@ const opened = ref(null);
     </form>
     <p v-if="notice" role="status">{{ notice }}</p><p v-for="error in errors" :key="error" role="alert">{{ error }}</p>
     <nav aria-label="Filter guests"><a v-for="item in [['All', '', data.total], ['Pending', 'pending', data.total-data.confirmed], ['Confirmed', 'confirmed', data.confirmed]]" :key="item[0]" :href="item[1] ? '/hosts?status='+item[1] : '/hosts'" :aria-current="(data.filter || '') === item[1] ? 'page' : undefined">{{ item[0] }} ({{ item[2] }})</a></nav>
+    <p v-if="data.guests.total"><a :href="data.filter ? '/hosts/guests/print?status='+encodeURIComponent(data.filter) : '/hosts/guests/print'">Print QR cards ({{ data.guests.total }})</a></p>
     <p v-if="!data.guests.data.length">No guests in this list yet.</p>
     <article v-for="guest in data.guests.data" :key="guest.id">
       <div class="row"><div><strong>{{ guest.guestName || guest.name }}</strong><small v-if="guest.guestName && guest.guestName !== guest.name">Invited as {{ guest.name }}</small><small v-if="guest.email">{{ guest.email }}</small></div>

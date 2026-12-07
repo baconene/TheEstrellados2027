@@ -12,6 +12,7 @@ Route::controller(WeddingController::class)->group(function () {
     Route::middleware('auth')->prefix('hosts')->group(function () {
         Route::get('/', 'dashboard')->name('dashboard');
         Route::post('/guests', 'add');
+        Route::get('/guests/print', 'printGuests');
         Route::get('/guests/{invitation}/qr', 'qr')->name('qr');
         Route::post('/logout', 'logout');
     });

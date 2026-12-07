@@ -35,11 +35,11 @@ class WeddingController extends Controller
     public function confirm(Request $request, Invitation $invitation)
     {
         $details = $request->validate([
-            'guest_name' => ['required', 'string', 'max:150'],
-            'email' => ['required', 'email', 'max:254'],
+            'confirmation' => ['required', 'string', 'in:CONFIRMED'],
+            'email' => ['nullable', 'email', 'max:254'],
         ]);
         Invitation::whereKey($invitation->id)->whereNull('confirmed_at')
-            ->update([...$details, 'confirmed_at' => now()]);
+            ->update(['guest_name' => $invitation->invited_name, 'email' => $details['email'] ?? null, 'confirmed_at' => now()]);
 
         return back()->with('status', 'Your attendance is confirmed.');
     }
@@ -60,9 +60,8 @@ class WeddingController extends Controller
         return redirect()->route('dashboard');
     }
 
-    public function dashboard(Request $request)
+    private function guestList(?string $status)
     {
-        $status = $request->query('status');
         $query = Invitation::query();
         if ($status === 'confirmed') {
             $query->whereNotNull('confirmed_at');
@@ -70,7 +69,21 @@ class WeddingController extends Controller
             $query->whereNull('confirmed_at');
         }
 
-        $rows = $query->orderBy('invited_name')->orderBy('id')->paginate(25)->withQueryString();
+        return $query->orderBy('invited_name')->orderBy('id');
+    }
+
+    public function printGuests(Request $request)
+    {
+        $guests = $this->guestList($request->string('status')->toString())->get(['id', 'invited_name']);
+
+        return response()->view('print-guests', compact('guests'))
+            ->header('Cache-Control', 'private, no-store');
+    }
+
+    public function dashboard(Request $request)
+    {
+        $status = $request->string('status')->toString();
+        $rows = $this->guestList($status)->paginate(25)->withQueryString();
         $rows->through(fn (Invitation $guest) => [
             'id' => $guest->id, 'name' => $guest->invited_name, 'guestName' => $guest->guest_name,
             'email' => $guest->email, 'confirmed' => $guest->confirmed_at !== null,

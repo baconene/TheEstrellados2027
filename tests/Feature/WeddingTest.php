@@ -26,20 +26,40 @@ class WeddingTest extends TestCase
         $this->post('/hosts/logout')->assertRedirect('/');
         $url = '/rsvp/'.$guest->token;
         $this->get($url)->assertOk()->assertViewHas('data', fn ($data) => ! $data['confirmed']);
-        $this->from($url)->post($url, [])->assertSessionHasErrors(['guest_name', 'email']);
-        $this->from($url)->post($url, ['guest_name' => 'Alex Lee', 'email' => 'alex@example.org'])->assertRedirect($url);
-        $this->from($url)->post($url, ['guest_name' => 'Another', 'email' => 'other@example.org'])->assertRedirect($url);
-        $this->assertSame('Alex Lee', $guest->fresh()->guest_name);
+        $this->from($url)->post($url, [])->assertSessionHasErrors(['confirmation']);
+        $this->from($url)->post($url, ['confirmation' => 'maybe'])->assertSessionHasErrors(['confirmation']);
+        $this->from($url)->post($url, ['confirmation' => 'CONFIRMED', 'email' => 'invalid'])->assertSessionHasErrors(['email']);
+        $this->assertNull($guest->fresh()->confirmed_at);
+        $this->from($url)->post($url, ['confirmation' => 'CONFIRMED'])->assertRedirect($url);
+        $this->from($url)->post($url, ['confirmation' => 'CONFIRMED', 'email' => 'other@example.org'])->assertRedirect($url);
+        $this->assertNull($guest->fresh()->email);
+        $this->assertSame('Alex', $guest->fresh()->guest_name);
         $this->assertNotNull($guest->fresh()->confirmed_at);
         $this->get($url)->assertViewHas('data', fn ($data) => $data['confirmed'] && ! isset($data['email']));
         $this->actingAs($host)->get('/hosts?status=pending')->assertViewHas('data', fn ($data) => $data['guests']->total() === 0);
         $this->get('/hosts?status=confirmed')->assertViewHas('data', fn ($data) => $data['guests']->total() === 1);
     }
 
+    public function test_hosts_can_print_every_matching_invitation_across_pages(): void
+    {
+        $this->actingAs(User::factory()->create());
+        for ($i = 1; $i <= 26; $i++) {
+            Invitation::create(['invited_name' => "Guest $i", 'token' => "guest-$i"]);
+        }
+        $confirmed = Invitation::create(['invited_name' => 'Replied', 'token' => 'replied']);
+        $this->post('/rsvp/replied', ['confirmation' => 'CONFIRMED', 'email' => 'guest@example.org']);
+        $this->assertSame('guest@example.org', $confirmed->fresh()->email);
+        $this->get('/hosts/guests/print')->assertOk()->assertViewHas('guests', fn ($guests) => $guests->count() === 27);
+        $this->get('/hosts/guests/print?status=pending')->assertOk()->assertSee('Guest 26')->assertDontSee('Replied')
+            ->assertViewHas('guests', fn ($guests) => $guests->count() === 26);
+        $this->get('/hosts/guests/print?status=confirmed')->assertSee('Replied')->assertSee(route('qr', $confirmed))->assertDontSee('Guest 26');
+    }
+
     public function test_host_controls_are_private_and_invalid_invitations_fail(): void
     {
         $this->get('/hosts')->assertRedirect('/hosts/login');
         $this->post('/hosts/guests', ['invited_name' => 'Alex'])->assertRedirect('/hosts/login');
+        $this->get('/hosts/guests/print')->assertRedirect('/hosts/login');
         $this->get('/hosts/guests/1/qr')->assertRedirect('/hosts/login');
         $this->get('/rsvp/unknown')->assertNotFound();
         $this->assertDatabaseCount('invitations', 0);
