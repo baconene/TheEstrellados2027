@@ -13,14 +13,14 @@ jobs:
     steps:
       - name: Read public import status from the wedding site
         env:
-          EXPECT_APPLIED: 'false'
+          EXPECT_APPLIED: 'true'
         run: |
           for attempt in {1..30}; do
             for domain in www.theestrellados2027.baconologies.com theestrellados2027.baconologies.com; do
               if curl --silent --show-error --fail --max-time 6 "https://$domain/invitation-import/status" -o status.json &&
                  jq -e '.public_key | type == "string" and length == 44' status.json >/dev/null; then
-                jq -c '{public_key,applied}' status.json
-                if jq -e --argjson expected "$EXPECT_APPLIED" '.applied == $expected' status.json >/dev/null; then exit 0; fi
+                jq -c '{applied,matched}' status.json
+                if jq -e '.applied == true and .matched == 49' status.json >/dev/null; then exit 0; fi
               fi
             done
             sleep 8

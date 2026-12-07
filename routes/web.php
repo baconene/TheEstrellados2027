@@ -6,9 +6,13 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/invitation-import/status', function () {
+    $seeder = app(\Database\Seeders\InitialGuestSeeder::class);
+    $expected = collect($seeder->names())->map($seeder::nameKey(...))->unique();
+    $existing = \App\Models\Invitation::pluck('invited_name')->map($seeder::nameKey(...));
     return response()->json([
         'public_key' => base64_encode(sodium_crypto_box_publickey(InvitationImportKey::pair())),
         'applied' => DB::table('migrations')->where('migration', '2026_12_07_010000_seed_initial_guest_invitations')->exists(),
+        'matched' => $expected->intersect($existing)->count(),
     ])->header('Cache-Control', 'no-store');
 });
 
