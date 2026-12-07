@@ -1,6 +1,6 @@
-# Jericho & Camille � Wedding RSVP
+# Jericho & Camille · Wedding RSVP
 
-A Laravel 13 and Vue 3 wedding invitation for the tentative date of January 16, 2027. One private invitation corresponds to one attendee. The hosts can share a printable QR or the equivalent personal URL. Scanning opens a mobile form. Submitting the guest's name and email confirms their seat. Opening the same invitation again shows the confirmation.
+A Laravel 13 and Vue 3 wedding invitation for the tentative date of January 16, 2027. One private invitation corresponds to one attendee. The hosts can share a printable QR or the equivalent personal URL. Scanning opens a mobile form. Submitting the guest’s name and email confirms their seat. Opening the same invitation again shows the confirmation.
 
 ## Local setup
 
@@ -19,7 +19,7 @@ php artisan wedding:host camille@example.com Camille
 php artisan serve
 ```
 
-Replace the example emails with the couple's real addresses. Each command prompts privately for a password. On PowerShell, use `Copy-Item .env.example .env` and `New-Item database/database.sqlite -ItemType File` for the two file operations.
+Replace the example emails with the couple’s real addresses. Each command prompts privately for a password. On PowerShell, use `Copy-Item .env.example .env` and `New-Item database/database.sqlite -ItemType File` for the two file operations.
 
 Open `/hosts` to add attendees, filter responses, download each QR image or copy its private link. A guest can submit once. Anyone holding an unused invitation link can respond for that seat. Share each invitation directly with its intended guest.
 
