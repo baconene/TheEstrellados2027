@@ -1,7 +1,16 @@
 <?php
 
 use App\Http\Controllers\WeddingController;
+use App\Support\InvitationImportKey;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
+
+Route::get('/invitation-import/status', function () {
+    return response()->json([
+        'public_key' => base64_encode(sodium_crypto_box_publickey(InvitationImportKey::pair())),
+        'applied' => DB::table('migrations')->where('migration', '2026_12_07_010000_seed_initial_guest_invitations')->exists(),
+    ])->header('Cache-Control', 'no-store');
+});
 
 Route::controller(WeddingController::class)->group(function () {
     Route::get('/', 'home');

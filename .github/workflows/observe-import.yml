@@ -1,0 +1,28 @@
+name: Check wedding import deployment
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/observe-import.yml'
+      - 'database/migrations/2026_12_07_010000_seed_initial_guest_invitations.php'
+permissions: {}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - name: Read public import status from the wedding site
+        env:
+          EXPECT_APPLIED: 'false'
+        run: |
+          for attempt in {1..30}; do
+            for domain in www.theestrellados2027.baconologies.com theestrellados2027.baconologies.com; do
+              if curl --silent --show-error --fail --max-time 6 "https://$domain/invitation-import/status" -o status.json &&
+                 jq -e '.public_key | type == "string" and length == 44' status.json >/dev/null; then
+                jq -c '{public_key,applied}' status.json
+                if jq -e --argjson expected "$EXPECT_APPLIED" '.applied == $expected' status.json >/dev/null; then exit 0; fi
+              fi
+            done
+            sleep 8
+          done
+          exit 1
