@@ -1,0 +1,32 @@
+# Jericho & Camille � Wedding RSVP
+
+A Laravel 13 and Vue 3 wedding invitation for the tentative date of January 16, 2027. One private invitation corresponds to one attendee. The hosts can share a printable QR or the equivalent personal URL. Scanning opens a mobile form. Submitting the guest's name and email confirms their seat. Opening the same invitation again shows the confirmation.
+
+## Local setup
+
+Use PHP 8.4.1 or newer with GD and SQLite (or MySQL), Composer 2, and Node 22.12+ with npm.
+
+```sh
+composer install
+cp .env.example .env
+php artisan key:generate
+touch database/database.sqlite
+php artisan migrate
+npm install
+npm run build
+php artisan wedding:host jericho@example.com Jericho
+php artisan wedding:host camille@example.com Camille
+php artisan serve
+```
+
+Replace the example emails with the couple's real addresses. Each command prompts privately for a password. On PowerShell, use `Copy-Item .env.example .env` and `New-Item database/database.sqlite -ItemType File` for the two file operations.
+
+Open `/hosts` to add attendees, filter responses, download each QR image or copy its private link. A guest can submit once. Anyone holding an unused invitation link can respond for that seat. Share each invitation directly with its intended guest.
+
+## Production
+
+Point the domain at `public/`, configure the database, set the final HTTPS `APP_URL`, `APP_ENV=production`, `APP_DEBUG=false`, and `SESSION_SECURE_COOKIE=true`. Install dependencies, build the frontend, generate the application key once, run `php artisan migrate --force`, and provision the host accounts. Open the dashboard on the final domain before printing QR codes. Keep the same application key and database across releases.
+
+## Verification
+
+Run `php artisan test` and `npm run build`.
