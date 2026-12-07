@@ -1,0 +1,111 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Invitation;
+use BaconQrCode\Renderer\GDLibRenderer;
+use BaconQrCode\Writer;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+
+class WeddingController extends Controller
+{
+    private function page(string $screen, array $data = [])
+    {
+        return response()->view('wedding', compact('screen', 'data'))
+            ->header('Cache-Control', 'private, no-store')
+            ->header('Referrer-Policy', 'no-referrer');
+    }
+
+    public function home()
+    {
+        return $this->page('home');
+    }
+
+    public function invitation(Invitation $invitation)
+    {
+        return $this->page('invitation', [
+            'name' => $invitation->invited_name,
+            'confirmed' => $invitation->confirmed_at !== null,
+        ]);
+    }
+
+    public function confirm(Request $request, Invitation $invitation)
+    {
+        $details = $request->validate([
+            'guest_name' => ['required', 'string', 'max:150'],
+            'email' => ['required', 'email', 'max:254'],
+        ]);
+        Invitation::whereKey($invitation->id)->whereNull('confirmed_at')
+            ->update([...$details, 'confirmed_at' => now()]);
+
+        return back()->with('status', 'Your attendance is confirmed.');
+    }
+
+    public function loginForm()
+    {
+        return $this->page('login');
+    }
+
+    public function login(Request $request)
+    {
+        $credentials = $request->validate(['email' => 'required|email', 'password' => 'required|string']);
+        if (! Auth::attempt($credentials)) {
+            throw ValidationException::withMessages(['email' => 'Please check your email and password.']);
+        }
+        $request->session()->regenerate();
+
+        return redirect()->route('dashboard');
+    }
+
+    public function dashboard(Request $request)
+    {
+        $status = $request->query('status');
+        $query = Invitation::query();
+        if ($status === 'confirmed') {
+            $query->whereNotNull('confirmed_at');
+        } elseif ($status === 'pending') {
+            $query->whereNull('confirmed_at');
+        }
+
+        $rows = $query->orderBy('invited_name')->orderBy('id')->paginate(25)->withQueryString();
+        $rows->through(fn (Invitation $guest) => [
+            'id' => $guest->id, 'name' => $guest->invited_name, 'guestName' => $guest->guest_name,
+            'email' => $guest->email, 'confirmed' => $guest->confirmed_at !== null,
+            'url' => route('invitation', $guest->token), 'qr' => route('qr', $guest),
+        ]);
+
+        return $this->page('dashboard', [
+            'guests' => $rows, 'filter' => $status, 'total' => Invitation::count(),
+            'confirmed' => Invitation::whereNotNull('confirmed_at')->count(),
+        ]);
+    }
+
+    public function add(Request $request)
+    {
+        $data = $request->validate(['invited_name' => 'required|string|max:150']);
+        Invitation::create([...$data, 'token' => Str::random(48)]);
+
+        return redirect()->route('dashboard')->with('status', 'Invitation created for '.$data['invited_name'].'.');
+    }
+
+    public function qr(Invitation $invitation)
+    {
+        $writer = new Writer(new GDLibRenderer(480));
+        return response($writer->writeString(route('invitation', $invitation->token)), 200, [
+            'Content-Type' => 'image/png', 'Cache-Control' => 'private, no-store',
+            'Content-Disposition' => 'inline; filename="invitation-'.$invitation->id.'.png"',
+        ]);
+    }
+
+    public function logout(Request $request)
+    {
+        Auth::logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return redirect('/');
+    }
+}

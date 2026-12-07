@@ -1,0 +1,25 @@
+*{box-sizing:border-box}
+:root{color:#293c34;background:#f9f8f3;font:16px/1.55 system-ui,sans-serif;--line:#c9cbbd;--green:#294536;--serif:Georgia,'Times New Roman',serif}
+body{margin:0} a{color:inherit;text-underline-offset:4px} header,footer,main{width:min(1150px,90%);margin:auto}
+header,footer,.toolbar,.row,nav,.new,.qr{display:flex;align-items:center;gap:1rem}
+header,footer,.toolbar{justify-content:space-between}header{padding:1.1rem 0;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:1rem;text-decoration:none;font-family:var(--serif);font-size:1.15rem}
+.brand i{font-size:2rem;letter-spacing:-.12em}.brand i span{font-size:.65em}.year,.small,.eyebrow{font-size:.69rem;letter-spacing:.17em;text-transform:uppercase}
+.invitation{display:grid;grid-template-columns:1.12fr 1fr;align-items:center;gap:clamp(2rem,7vw,7rem);padding:3rem 0}
+.paper{position:relative;isolation:isolate;overflow:hidden;display:grid;place-items:center;text-align:center;min-height:540px;color:#fcf8e9;background:radial-gradient(ellipse at 20% 0%,#60765c,transparent 65%),linear-gradient(150deg,#3f5a49,#203a30)}
+.paper:after{content:'';position:absolute;inset:14px;border:1px solid #d2d0a977;pointer-events:none}.paper-copy{position:relative;padding:2.5rem 1rem;text-shadow:0 1px 8px #20372a55}
+h1,h2,.date,.signature i{font-family:var(--serif);font-weight:400}h1,h2{margin:.5rem 0 1rem;line-height:1.04;letter-spacing:-.055em;overflow-wrap:anywhere}
+.paper h1{font-size:clamp(3.8rem,6.5vw,6.5rem);margin:1.8rem 0}.rule{display:flex;align-items:center;justify-content:center;gap:.6rem;color:#e5d6aa}.rule:before,.rule:after{content:'';height:1px;width:40px;background:currentColor}
+.date{margin:1rem 0 .25rem;font-size:1.45rem}.small{margin:0}.eyebrow{font-weight:650}.reply h2,.login h1,.ledger h1{font-size:clamp(2.5rem,4.4vw,4.4rem)}.reply>p:not(.eyebrow){max-width:42ch}
+.signature{margin-top:2.2rem;color:#58675c;font-size:.85rem}.signature i{font-size:1.5rem}.botanical{position:absolute;inset:0;pointer-events:none;opacity:.65}
+.stem{position:absolute;bottom:-14%;left:7%;width:2px;height:50%;background:#a7b58a;transform:rotate(-16deg);transform-origin:bottom}
+.stem:nth-child(2){left:3%;height:38%;transform:rotate(17deg)}.stem:nth-child(3){left:99%;bottom:auto;top:-20%;height:53%;transform:rotate(169deg)}
+.stem b,.stem em{display:block;position:absolute;left:-14px;width:34px;height:65px;top:-36px;border-radius:90% 4% 75% 28%;transform:rotate(22deg);background:linear-gradient(60deg,#98a689,#f4efdb 55%,#d8dbba)}
+.stem b:after{content:'';position:absolute;bottom:10px;left:8px;width:4px;height:24px;border-radius:100%;background:#bd9a47}.stem em{top:38%;left:0;width:22px;height:76px;background:#98aa79;transform:rotate(27deg)}
+form label,.qr label{display:grid;gap:.3rem;font-size:.85rem;font-weight:600;margin:1rem 0}input{width:100%;font:inherit;color:inherit;padding:.75rem .85rem;border:1px solid #a7b2a4;border-radius:4px;background:#fffef9}
+button{font:inherit;cursor:pointer;border:0;border-radius:4px;background:var(--green);color:white;padding:.8rem 1.25rem}button span{margin-left:1rem}:focus-visible{outline:3px solid #a87835;outline-offset:3px}
+footer{border-top:1px solid var(--line);padding:1.2rem 0 2rem;color:#59655a;font-size:.8rem}footer span{font:italic 1rem var(--serif)}
+.login{max-width:420px;padding:4rem 0}.ledger{max-width:920px;padding:2.5rem 0}.new{align-items:flex-end}.new label{flex:1;margin:0}.new{margin:2rem 0}
+nav{flex-wrap:wrap;margin:1.5rem 0}nav a[aria-current]{font-weight:700}.row{padding:1rem 0}.row>div{flex:1;min-width:0;overflow-wrap:anywhere}.row small{display:block}.badge{font-size:.8rem}.link{color:var(--green);background:transparent;text-decoration:underline;padding:.6rem}
+article{border-top:1px solid var(--line)}.qr{padding:.8rem;background:#efefe6;flex-wrap:wrap}.qr div{flex:1;min-width:180px}.qr label{margin:.5rem 0}[role=alert]{color:#893d2f}
+@media(max-width:700px){.invitation{grid-template-columns:1fr;gap:1.5rem;padding:1.25rem 0 2rem}.paper{min-height:320px}.paper h1{margin:.7rem 0;font-size:3.5rem}.paper-copy{padding:1.5rem}.reply{padding:.5rem}.signature{margin-top:1.4rem}.new{align-items:stretch;flex-direction:column}.brand{gap:.7rem}.row{gap:.5rem}.badge,.link{font-size:.78rem}.year{letter-spacing:.09em}}
