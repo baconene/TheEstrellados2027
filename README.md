@@ -12,7 +12,7 @@ cp .env.example .env
 php artisan key:generate
 touch database/database.sqlite
 php artisan migrate
-npm install
+npm ci
 npm run build
 php artisan wedding:host jericho@example.com Jericho
 php artisan wedding:host camille@example.com Camille

@@ -9,7 +9,7 @@
 </head>
 <body>
     <div id="app"></div>
-    <script>window.wedding = {{ Illuminate\Support\Js::from(['screen' => $screen, 'data' => $data, 'csrf' => csrf_token(), 'errors' => $errors->all(), 'old' => (object) session()->getOldInput(), 'notice' => session('status')]) }};</script>
+    <script>window.wedding = {{ Illuminate\Support\Js::from(['screen' => $screen, 'data' => (object) $data, 'csrf' => csrf_token(), 'errors' => $errors->all(), 'old' => (object) session()->getOldInput(), 'notice' => session('status')]) }};</script>
     <noscript>Please enable JavaScript to open the wedding invitation.</noscript>
 </body>
 </html>
