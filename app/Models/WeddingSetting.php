@@ -29,6 +29,12 @@ class WeddingSetting extends Model
         'contact_email' => null,
         'schedule' => null,
         'guest_notes' => null,
+        'story_groom' => null,
+        'story_bride' => null,
+        'story_beginning' => null,
+        'story_journey' => null,
+        'story_forever' => null,
+        'invitation_message' => null,
     ];
 
     public static function detailsForDisplay(): array

@@ -88,7 +88,7 @@ class WeddingTest extends TestCase
     public function test_invitation_artwork_is_host_managed_and_independent(): void
     {
         $this->post('/hosts/photos/bride', ['photo' => UploadedFile::fake()->image('bride.png')])->assertRedirect('/hosts/login');
-        $this->get('/wedding-artwork/bride')->assertOk()->assertHeader('Content-Type', 'image/svg+xml');
+        $this->get('/wedding-artwork/bride')->assertRedirect(\App\Models\WeddingPhoto::sampleUrl('bride'));
         $this->actingAs(User::factory()->create());
         $this->post('/hosts/photos/invalid', ['photo' => UploadedFile::fake()->image('photo.jpg')])->assertNotFound();
         $this->post('/hosts/photos/bride', ['photo' => UploadedFile::fake()->create('not-image.txt')])->assertSessionHasErrors('photo');

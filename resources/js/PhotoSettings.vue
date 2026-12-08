@@ -13,12 +13,12 @@ onBeforeUnmount(() => Object.values(previews).filter(Boolean).forEach(url => URL
   <section class="art-settings" aria-labelledby="art-settings-title">
     <p class="eyebrow">Invitation studio</p>
     <h2 id="art-settings-title">Photo &amp; collage library</h2>
-    <p>Choose the exact photographs used on the invitation. Each slot is optional and independently saved. Transparent PNG or WebP works best for the bride and groom cutouts. All uploaded artwork and captions are publicly visible. Use photos you have permission to publish.</p>
+    <p>Choose the exact photographs used on the invitation. Each slot is optional and independently saved. Portrait JPG, PNG or WebP works best for the bride and groom story slides. Stock photos are temporary references. All uploaded artwork and captions are publicly visible. Use photos you have permission to publish.</p>
     <div class="art-upload-grid">
       <article v-for="(label, slot) in wedding.photo_slots" :key="slot" class="art-upload">
         <h3>{{ label }}</h3>
-        <p v-if="wedding.artwork?.[slot]?.is_sample" class="sample-label">Temporary sample artwork</p>
-        <img v-if="previews[slot] || wedding.artwork?.[slot]?.url" :src="previews[slot] || wedding.artwork[slot].url" :alt="label + ' preview'">
+        <p v-if="wedding.artwork?.[slot]?.is_sample" class="sample-label">Temporary stock photograph</p>
+        <img v-if="previews[slot] || wedding.artwork?.[slot]?.url" :src="previews[slot] || wedding.artwork[slot].url" referrerpolicy="no-referrer" :alt="label + ' preview'">
         <div v-else class="art-empty">No photo uploaded</div>
         <form :action="'/hosts/photos/' + slot" method="post" enctype="multipart/form-data">
           <input type="hidden" name="_token" :value="csrf">
