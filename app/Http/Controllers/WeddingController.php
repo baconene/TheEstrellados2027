@@ -46,6 +46,9 @@ class WeddingController extends Controller
         }
         $rules['contact_email'] = ['nullable', 'email', 'max:254'];
         $rules['schedule'] = $rules['guest_notes'] = ['nullable', 'string', 'max:3000'];
+        foreach (['story_groom', 'story_bride', 'story_beginning', 'story_journey', 'story_forever', 'invitation_message'] as $key) {
+            $rules[$key] = ['nullable', 'string', 'max:1500'];
+        }
         $rules['photo'] = ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'];
         $rules['remove_photo'] = ['nullable', 'boolean'];
         $validated = $request->validate($rules);

@@ -1,10 +1,11 @@
 <script setup>
 import { ref } from 'vue';
-import WeddingArt from './WeddingArt.vue';
+import WeddingExperience from './WeddingExperience.vue';
 import PhotoSettings from './PhotoSettings.vue';
 
 const props = defineProps({ screen: String, data: Object, csrf: String, errors: Array, old: Object, notice: String });
 const opened = ref(null);
+const guestPage = props.screen === 'home' || props.screen === 'invitation';
 const fields = [
   ['wedding_date', 'Wedding date', 'date'], ['ceremony_time', 'Ceremony time', 'time'],
   ['ceremony_venue', 'Ceremony venue'], ['ceremony_address', 'Ceremony address'],
@@ -13,6 +14,9 @@ const fields = [
   ['rsvp_deadline', 'RSVP deadline', 'date'], ['contact_name', 'Contact person'],
   ['contact_phone', 'Contact number', 'tel'], ['contact_email', 'Contact email', 'email'],
   ['schedule', 'Wedding program', 'textarea'], ['guest_notes', 'Guest reminders / other details', 'textarea'],
+  ['story_groom', 'Chapter 1 — Groom story', 'textarea'], ['story_bride', 'Chapter 2 — Bride story', 'textarea'],
+  ['story_beginning', 'Chapter 3 — How it began', 'textarea'], ['story_journey', 'Chapter 4 — Our journey', 'textarea'],
+  ['story_forever', 'Chapter 5 — Our next chapter', 'textarea'], ['invitation_message', 'Invitation letter message', 'textarea'],
 ];
 const value = key => Object.hasOwn(props.old, key) ? props.old[key] : props.data.wedding[key];
 const show = key => props.data.wedding[key]?.trim() || 'TBD';
@@ -29,10 +33,19 @@ const time = key => {
 </script>
 
 <template>
-  <header><a href="/" class="brand"><i>J<span>&amp;</span>C</i><span>The Estrellados</span></a><span class="year">Wedding · {{ data.wedding.wedding_date?.slice(0, 4) || "TBD" }}</span></header>
-  <main v-if="screen === 'home' || screen === 'invitation'" class="invitation invitation--story">
-    <WeddingArt :wedding="data.wedding" section="hero" :guest="data.name" />
-    <WeddingArt :wedding="data.wedding" section="story" />
+  <WeddingExperience v-if="guestPage" :wedding="data.wedding" :guest="data.name" :force-open="Boolean(data.confirmed || errors?.length || notice)">
+  <section class="wedding-details" aria-label="Wedding details">
+    <p class="eyebrow">Everything you need to know</p><h2>Our wedding day</h2>
+    <div class="detail-grid">
+      <article><h3>Ceremony</h3><p>{{ date("wedding_date") }} · {{ time("ceremony_time") }}</p><p>{{ show("ceremony_venue") }}</p><p>{{ show("ceremony_address") }}</p></article>
+      <article><h3>Reception</h3><p>{{ time("reception_time") }}</p><p>{{ show("reception_venue") }}</p><p>{{ show("reception_address") }}</p></article>
+      <article><h3>Attire</h3><p>Motif: {{ show("motif") }}</p><p>Dress code: {{ show("dress_code") }}</p></article>
+      <article><h3>RSVP &amp; contact</h3><p>Reply by: {{ date("rsvp_deadline") }}</p><p>{{ show("contact_name") }}</p><p>{{ show("contact_phone") }}</p><p>{{ show("contact_email") }}</p></article>
+      <article><h3>Wedding program</h3><p>{{ show("schedule") }}</p></article>
+      <article><h3>Guest reminders</h3><p>{{ show("guest_notes") }}</p></article>
+    </div>
+  </section>
+
     <section class="reply reply--stationery" id="rsvp">
       <p class="eyebrow">Répondez s’il vous plaît</p>
       <template v-if="screen === 'home'">
@@ -55,8 +68,11 @@ const time = key => {
       </template>
       <p class="signature">With love,<br><i>Jericho &amp; Camille</i></p>
     </section>
-  </main>
-  <main v-else-if="screen === 'settings'" class="ledger settings">
+
+  </WeddingExperience>
+  <template v-else>
+  <header><a href="/" class="brand"><i>J<span>&amp;</span>C</i><span>The Estrellados</span></a><span class="year">Wedding · {{ data.wedding.wedding_date?.slice(0, 4) || "TBD" }}</span></header>
+  <main v-if="screen === 'settings'" class="ledger settings">
     <div class="toolbar"><a href="/hosts">← Guest list</a><a href="/">View wedding site</a></div>
     <p class="eyebrow">Host controls</p><h1>Wedding <i>settings</i></h1>
     <p>Empty details appear as TBD on the wedding site. All information and the photo saved here are visible to visitors.</p>
@@ -66,7 +82,7 @@ const time = key => {
       <input type="hidden" name="_token" :value="csrf">
       <div class="settings-grid">
         <label v-for="[key, label, type] in fields" :key="key" :class="{'full': type === 'textarea'}">{{ label }}
-          <textarea v-if="type === 'textarea'" :name="key" :value="value(key)" rows="4" maxlength="3000" placeholder="TBD"></textarea>
+          <textarea v-if="type === 'textarea'" :name="key" :value="value(key)" rows="4" :maxlength="key.startsWith('story_') || key === 'invitation_message' ? 1500 : 3000" placeholder="TBD"></textarea>
           <input v-else :name="key" :type="type || 'text'" :value="value(key)" :placeholder="type ? undefined : 'TBD'" :maxlength="!type || type === 'email' || type === 'tel' ? 254 : undefined">
         </label>
       </div>
@@ -108,19 +124,8 @@ const time = key => {
     </article>
     <nav v-if="data.guests.last_page > 1" aria-label="Pages"><a v-if="data.guests.prev_page_url" :href="data.guests.prev_page_url">Previous</a><span>Page {{ data.guests.current_page }} of {{ data.guests.last_page }}</span><a v-if="data.guests.next_page_url" :href="data.guests.next_page_url">Next</a></nav>
   </main>
-  <section v-if="screen === 'home' || screen === 'invitation'" class="wedding-details" aria-label="Wedding details">
-    <p class="eyebrow">Everything you need to know</p><h2>Our wedding day</h2>
-    <div class="detail-grid">
-      <article><h3>Ceremony</h3><p>{{ date("wedding_date") }} · {{ time("ceremony_time") }}</p><p>{{ show("ceremony_venue") }}</p><p>{{ show("ceremony_address") }}</p></article>
-      <article><h3>Reception</h3><p>{{ time("reception_time") }}</p><p>{{ show("reception_venue") }}</p><p>{{ show("reception_address") }}</p></article>
-      <article><h3>Attire</h3><p>Motif: {{ show("motif") }}</p><p>Dress code: {{ show("dress_code") }}</p></article>
-      <article><h3>RSVP &amp; contact</h3><p>Reply by: {{ date("rsvp_deadline") }}</p><p>{{ show("contact_name") }}</p><p>{{ show("contact_phone") }}</p><p>{{ show("contact_email") }}</p></article>
-      <article><h3>Wedding program</h3><p>{{ show("schedule") }}</p></article>
-      <article><h3>Guest reminders</h3><p>{{ show("guest_notes") }}</p></article>
-    </div>
-  </section>
-  <div v-if="screen === 'home' || screen === 'invitation'" class="closing-wrap"><WeddingArt :wedding="data.wedding" section="closing" /></div>
   <footer><span>Jericho &amp; Camille</span><a v-if="screen !== 'dashboard' && screen !== 'settings'" href="/hosts">Host sign in</a></footer>
+  </template>
 </template>
 
 <style scoped>
