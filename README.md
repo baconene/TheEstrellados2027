@@ -1,6 +1,6 @@
 # Jericho & Camille · Wedding RSVP
 
-A Laravel 13 and Vue 3 wedding invitation for the tentative date of January 16, 2027. One private invitation corresponds to one attendee. The hosts can share a printable QR or the equivalent personal URL. Scanning opens a mobile form. Typing `CONFIRMED` confirms the named guest’s seat. Email is optional. Opening the same invitation again shows the confirmation.
+A Laravel 13 and Vue 3 wedding invitation for the wedding on January 16, 2027 at 9:00 AM. One private invitation corresponds to one attendee. The hosts can share a printable QR or the equivalent personal URL. Scanning opens a mobile form. Typing `CONFIRMED` confirms the named guest’s seat. Email is optional. Opening the same invitation again shows the confirmation.
 
 ## Local setup
 
@@ -22,6 +22,8 @@ php artisan serve
 Replace the example emails with the couple’s real addresses. Each command prompts privately for a password. On PowerShell, use `Copy-Item .env.example .env` and `New-Item database/database.sqlite -ItemType File` for the two file operations.
 
 Open `/hosts` to add attendees, filter responses, download each QR image or copy its private link. Choose All, Pending, or Confirmed and select **Print QR cards** to print the entire filtered list across all pages. A guest can submit once. Anyone holding an unused invitation link can respond for that seat. Share each invitation directly with its intended guest.
+
+Hosts can open **Wedding settings** at `/hosts/settings` to update the date, times, venues, motif, dress code, contact details, program, reminders and RSVP deadline. Empty fields appear as TBD. Upload the original couple photo there (JPG, PNG or WebP, up to 4 MB); the image is stored in the database and served publicly by the wedding site, not committed to this repository. Only enter information intended for visitors.
 
 ## Production
 
