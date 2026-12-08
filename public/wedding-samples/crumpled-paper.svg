@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 500" preserveAspectRatio="none">
+<defs>
+<linearGradient id="a" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff"/><stop offset=".45" stop-color="#d3c8b7"/><stop offset=".51" stop-color="#fffdf7"/><stop offset="1" stop-color="#eee9df"/></linearGradient>
+<linearGradient id="b" x1="1" y1="0" x2="0" y2="1"><stop stop-color="#fff"/><stop offset=".48" stop-color="#f8f5ed"/><stop offset=".53" stop-color="#b7aa95"/><stop offset="1" stop-color="#fdfcf7"/></linearGradient>
+<filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".055 .1" numOctaves="4" seed="16" result="noise"/><feDiffuseLighting in="noise" lighting-color="#fffdf7" surfaceScale="2.6"><feDistantLight azimuth="225" elevation="46"/></feDiffuseLighting></filter>
+</defs><rect width="400" height="500" fill="#fffef9"/>
+<g opacity=".58">
+<path d="M0 0L125 42 198 146 47 104Z" fill="url(#a)"/><path d="M125 42L260 0 198 146Z" fill="url(#b)"/><path d="M260 0L400 83 305 183 198 146Z" fill="url(#a)"/>
+<path d="M0 0L47 104 0 209Z" fill="url(#b)"/><path d="M47 104L198 146 113 264 0 209Z" fill="url(#a)"/><path d="M198 146L305 183 268 301 113 264Z" fill="url(#b)"/><path d="M400 83L305 183 400 303Z" fill="url(#a)"/><path d="M305 183L400 303 268 301Z" fill="url(#b)"/>
+<path d="M0 209L113 264 67 407 0 360Z" fill="url(#b)"/><path d="M113 264L268 301 187 418 67 407Z" fill="url(#a)"/><path d="M268 301L400 303 349 432 187 418Z" fill="url(#b)"/><path d="M0 360L67 407 121 500 0 500Z" fill="url(#a)"/><path d="M67 407L187 418 121 500Z" fill="url(#b)"/><path d="M187 418L349 432 400 500 121 500Z" fill="url(#a)"/><path d="M400 303L349 432 400 500Z" fill="url(#b)"/>
+</g><g fill="none" stroke="#aa9d8a" stroke-opacity=".22" stroke-width=".9"><path d="M0 0L125 42 198 146 305 183 268 301 187 418 121 500"/><path d="M0 209L113 264 67 407 187 418 349 432 400 303"/><path d="M260 0L198 146 113 264M400 83L305 183M0 360L67 407M400 500L349 432"/></g><rect width="400" height="500" filter="url(#grain)" opacity=".19"/>
+</svg>
