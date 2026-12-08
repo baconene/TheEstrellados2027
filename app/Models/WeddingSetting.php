@@ -38,6 +38,8 @@ class WeddingSetting extends Model
         return [
             ...static::DEFAULTS,
             ...array_intersect_key($settings?->details ?? [], static::DEFAULTS),
+            'artwork' => WeddingPhoto::forDisplay(),
+            'photo_slots' => WeddingPhoto::SLOTS,
             'photo_url' => $settings?->photo_mime ? route('wedding.photo') : null,
         ];
     }
