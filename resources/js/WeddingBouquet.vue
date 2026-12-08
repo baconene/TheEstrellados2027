@@ -19,7 +19,7 @@ onBeforeUnmount(()=>{if(frame)cancelAnimationFrame(frame);window.removeEventList
   <div ref="ornament" class="bouquet-ornament" aria-hidden="true">
     <div class="bouquet-stage">
       <div class="bouquet-model">
-        <div v-for="(b,i) in blooms" :key="'stem'+i" class="stem" :style="{'--x':b.x+'px','--y':b.y+'px','--z':b.z+'px','--lean':(-b.x*.8)+'deg'}"></div>
+        <div v-for="(b,i) in blooms" :key="'stem'+i" class="bouquet-stem" :style="{'--x':b.x+'px','--y':b.y+'px','--z':b.z+'px','--lean':(-b.x*.8)+'deg'}"></div>
         <div v-for="(l,i) in leaves" :key="'leaf'+i" class="leaf" :style="{transform:'translate3d('+l[0]+'px,'+l[1]+'px,'+l[2]+'px) rotateZ('+l[3]+'deg) rotateY(28deg)'}"></div>
         <div v-for="(b,i) in blooms" :key="i" class="bloom" :style="{'--r':b.r+'px',transform:'translate3d('+b.x+'px,'+b.y+'px,'+b.z+'px) rotateX('+b.tilt+'deg) rotateY('+(-b.tilt)+'deg)'}">
           <template v-for="(layer,j) in petalLayers" :key="j">
@@ -34,13 +34,13 @@ onBeforeUnmount(()=>{if(frame)cancelAnimationFrame(frame);window.removeEventList
 </template>
 <style scoped>
 .bouquet-ornament{position:fixed;left:0;bottom:calc(12px + env(safe-area-inset-bottom,0px));width:clamp(80px,10vw,145px);aspect-ratio:1/1.2;z-index:7;pointer-events:none;--bouquet-turn:0deg;animation:bouquet-in 1.2s cubic-bezier(.16,1,.3,1) both}
-.bouquet-stage{width:100%;height:100%;display:grid;place-items:center;perspective:400px;container-type:inline-size}
+.bouquet-stage{width:100%;height:100%;display:grid;place-items:center;perspective:400px}
 .bouquet-model{position:relative;width:100px;height:120px;transform-style:preserve-3d;transform:scale(1) rotateZ(-16deg) rotateY(var(--bouquet-turn));}
-@supports(width:1cqw){.bouquet-model{scale:calc(100cqw / 100px)}}
-.bloom,.leaf,.stem,.ribbon,.ribbon-tail{position:absolute;left:50%;top:50%;transform-style:preserve-3d}
+@media(min-width:1200px){.bouquet-model{scale:1.15}}
+.bloom,.leaf,.bouquet-stem,.ribbon,.ribbon-tail{position:absolute;left:50%;top:50%;transform-style:preserve-3d}
 .bloom{width:0;height:0}.rose-petal{position:absolute;left:0;top:0;translate:-50% -68%;transform-origin:50% 87%;border-radius:54% 46% 40% 48% / 64% 62% 35% 35%;background:radial-gradient(ellipse at 38% 16%,#fff 8%,#fbfaf4 39%,#e8e1ce 76%,#c9bda3 100%);box-shadow:0 1px 2px #695b3530,inset 0 1px 1px #fff;backface-visibility:visible}
 .rose-heart{position:absolute;width:calc(var(--r)*.23);height:calc(var(--r)*.24);left:0;top:0;translate:-50% -50%;transform:translateZ(16px);border-radius:50%;background:radial-gradient(circle at 30% 25%,#fffbea,#e7ddc0 65%,#b9aa82)}
-.stem{width:2px;height:65px;transform-origin:top center;transform:translate3d(var(--x),var(--y),var(--z)) rotateZ(var(--lean));background:linear-gradient(90deg,#536344,#a4ac80,#58694a);border-radius:2px}
+.bouquet-stem{width:2px;height:65px;transform-origin:top center;transform:translate3d(var(--x),var(--y),var(--z)) rotateZ(var(--lean));background:linear-gradient(90deg,#536344,#a4ac80,#58694a);border-radius:2px}
 .leaf{width:13px;height:31px;translate:-50% -50%;border-radius:75% 0 75% 0;background:linear-gradient(75deg,#60714d,#a7b399 49%,#667751 50%,#8b9976);box-shadow:0 2px 3px #49553b35}
 .ribbon{width:23px;height:8px;translate:-50% 26px;transform:translateZ(20px) rotateZ(-2deg);border-radius:2px;background:linear-gradient(#fff8e6,#c9b795,#f4ead4)}
 .ribbon-tail{width:7px;height:22px;translate:-50% 30px;transform-origin:top;background:linear-gradient(100deg,#fff8e6,#c9b795,#f7edd7);clip-path:polygon(0 0,100% 0,100% 100%,50% 86%,0 100%)}
