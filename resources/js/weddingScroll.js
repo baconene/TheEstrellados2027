@@ -1,6 +1,7 @@
 // Native touch momentum is retained; smooth only desktop wheel input.
 export function createWeddingScroll(){
   const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
+  const touch=window.matchMedia('(pointer: coarse)');
   let enabled=false,frame=0,target=0,position=0,last=0;
   const clamp=value=>Math.max(0,Math.min(value,Math.max(0,document.documentElement.scrollHeight-window.innerHeight)));
   function stop(){if(frame)cancelAnimationFrame(frame);frame=0;last=0;}
@@ -14,7 +15,7 @@ export function createWeddingScroll(){
     if(position!==target)frame=requestAnimationFrame(tick);
   }
   function wheel(e){
-    if(!enabled||motion.matches||e.ctrlKey||e.metaKey||e.shiftKey||!e.cancelable||Math.abs(e.deltaX)>Math.abs(e.deltaY))return;
+    if(!enabled||motion.matches||touch.matches||e.ctrlKey||e.metaKey||e.shiftKey||!e.cancelable||Math.abs(e.deltaX)>Math.abs(e.deltaY))return;
     const el=e.target instanceof Element?e.target:null;
     if(el?.closest('dialog,textarea,select,input,[contenteditable], [data-native-scroll]'))return;
     for(let node=el;node&&node!==document.body;node=node.parentElement){

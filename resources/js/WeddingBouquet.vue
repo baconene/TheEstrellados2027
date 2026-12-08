@@ -1,6 +1,7 @@
 <script setup>
 import {ref,onMounted,onBeforeUnmount} from 'vue';
 const ornament=ref(null);
+const mobile=window.matchMedia('(pointer: coarse)').matches || window.innerWidth<=680;
 const blooms=[
  {x:0,y:-39,z:17,r:25,tilt:-12},{x:-24,y:-21,z:5,r:22,tilt:-28},{x:26,y:-21,z:3,r:22,tilt:27},
  {x:-9,y:-9,z:25,r:23,tilt:13},{x:16,y:-45,z:-9,r:19,tilt:24},{x:-22,y:-47,z:-12,r:18,tilt:-23},
@@ -10,14 +11,15 @@ const leaves=[[-31,-2,-15,-36], [30,-3,-18,38],[-23,-30,-22,-70],[25,-35,-20,69]
 const petalLayers=[{n:7,spread:.32,depth:2,size:.57,tilt:31},{n:6,spread:.22,depth:8,size:.43,tilt:46},{n:5,spread:.12,depth:13,size:.29,tilt:62}];
 let frame=0,last=0,target=0,angle=0,motion;
 function draw(){ornament.value?.style.setProperty('--bouquet-turn',angle.toFixed(3)+'deg');}
-function tick(now){frame=0;const dt=last?Math.min(50,now-last):16.7;last=now;const diff=target-angle;angle=Math.abs(diff)<.06?target:angle+diff*(1-Math.exp(-dt/150));draw();if(angle!==target)frame=requestAnimationFrame(tick);}
-function scroll(){target=motion?.matches?0:Math.sin(window.scrollY/Math.max(1,window.innerHeight)*1.15)*31;if(motion?.matches){if(frame)cancelAnimationFrame(frame);frame=0;angle=0;draw();return;}if(!frame){last=0;frame=requestAnimationFrame(tick);}}
+function tick(now){frame=0;if(mobile&&last&&now-last<30){frame=requestAnimationFrame(tick);return;}const dt=last?Math.min(50,now-last):16.7;last=now;const diff=target-angle;angle=Math.abs(diff)<.06?target:angle+diff*(1-Math.exp(-dt/150));draw();if(angle!==target)frame=requestAnimationFrame(tick);}
+function scroll(){if(document.hidden)return;target=motion?.matches?0:Math.sin(window.scrollY/Math.max(1,window.innerHeight)*1.15)*31;if(motion?.matches){if(frame)cancelAnimationFrame(frame);frame=0;angle=0;draw();return;}if(!frame){last=0;frame=requestAnimationFrame(tick);}}
 onMounted(()=>{motion=window.matchMedia('(prefers-reduced-motion: reduce)');window.addEventListener('scroll',scroll,{passive:true});window.addEventListener('resize',scroll,{passive:true});motion.addEventListener?.('change',scroll);scroll();});
 onBeforeUnmount(()=>{if(frame)cancelAnimationFrame(frame);window.removeEventListener('scroll',scroll);window.removeEventListener('resize',scroll);motion?.removeEventListener?.('change',scroll);});
 </script>
 <template>
   <div ref="ornament" class="bouquet-ornament" aria-hidden="true">
-    <div class="bouquet-stage">
+    <div v-if="mobile" class="bouquet-mobile"><img :src="'/wedding-samples/white-floral-spray.svg'" alt="" decoding="async"></div>
+    <div v-else class="bouquet-stage">
       <div class="bouquet-model">
         <div v-for="(b,i) in blooms" :key="'stem'+i" class="bouquet-stem" :style="{'--x':b.x+'px','--y':b.y+'px','--z':b.z+'px','--lean':(-b.x*.8)+'deg'}"></div>
         <div v-for="(l,i) in leaves" :key="'leaf'+i" class="leaf" :style="{transform:'translate3d('+l[0]+'px,'+l[1]+'px,'+l[2]+'px) rotateZ('+l[3]+'deg) rotateY(28deg)'}"></div>
@@ -48,4 +50,5 @@ onBeforeUnmount(()=>{if(frame)cancelAnimationFrame(frame);window.removeEventList
 @keyframes bouquet-in{from{opacity:0;translate:-8px 9px}to{opacity:1;translate:0 0}}
 @media(max-width:680px){.bouquet-ornament{width:66px;left:0;bottom:calc(5px + env(safe-area-inset-bottom,0px));z-index:4}.bouquet-model{scale:.66}}
 @media(prefers-reduced-motion:reduce){.bouquet-ornament{animation:none}}
+.bouquet-mobile{width:100%;height:100%;perspective:250px;display:grid;place-items:center}.bouquet-mobile img{width:100%;height:100%;object-fit:contain;transform:rotateZ(-18deg) rotateY(var(--bouquet-turn));transform-origin:center;}
 </style>

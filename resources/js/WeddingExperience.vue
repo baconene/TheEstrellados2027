@@ -35,7 +35,10 @@ const chapters = computed(() => [
 const gallery = computed(() => ['gallery_1','gallery_2','gallery_3','gallery_4'].map(k=>artwork.value[k]).filter(Boolean));
 const date = computed(() => props.wedding.wedding_date ? new Intl.DateTimeFormat('en-US',{dateStyle:'full',timeZone:'Asia/Manila'}).format(new Date(props.wedding.wedding_date+'T12:00:00+08:00')) : 'Date to follow');
 const ceremony = computed(() => {const t=props.wedding.ceremony_time;if(!t)return 'Time to follow';const [h,m]=t.split(':').map(Number);return (h%12||12)+':'+String(m).padStart(2,'0')+' '+(h>=12?'PM':'AM');});
-const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
+const touchDevice = window.matchMedia('(pointer: coarse)');
+const reduced = () => motionPreference.matches;
+const lightweight = () => reduced() || touchDevice.matches;
 function remember(value='1'){try{sessionStorage.setItem(storageKey,value)}catch{}}
 function setupChapters(){
   observer?.disconnect();
@@ -63,7 +66,7 @@ function openEnvelope(){
     stage.value='story';opening.value=false;await nextTick();
     window.scrollTo({top:0,behavior:'instant'});
     setupChapters();story.value?.focus({preventScroll:true});
-  },reduced()?0:1300);
+  },reduced()?0:1450);
 }
 function closeEnvelope(){
   if(closing.value)return;
@@ -96,6 +99,7 @@ function animateChapters(now){
   const dt=lastFrame?Math.min(50,now-lastFrame):16.7;
   lastFrame=now;
   const blend=1-Math.exp(-dt/120);
+  const simple=lightweight();
   let unsettled=false, nearest=Infinity, selected=step.value;
   const updates=[];
   for(const node of visibleChapters){
@@ -103,19 +107,19 @@ function animateChapters(now){
     const distance=Math.abs(box.top+box.height/2-h/2);
     if(distance<nearest){nearest=distance;selected=Number(node.dataset.chapter);}
     const offset=Math.max(-1,Math.min(1,(box.top+box.height/2-h/2)/h));
-    const target=reduced()?0:offset*20;
+    const target=simple?0:offset*16;
     const previous=drift.get(node)??0;
     const value=Math.abs(target-previous)<.12?target:previous+(target-previous)*blend;
     drift.set(node,value);
-    updates.push([node,value]);
+    if(!simple || previous!==0)updates.push([node,value]);
     if(value!==target)unsettled=true;
   }
   for(const [node,value] of updates)node.style.setProperty('--drift',value.toFixed(2)+'px');
   if(selected!==step.value)step.value=selected;
-  if(unsettled)scrollFrame=requestAnimationFrame(animateChapters);
+  if(unsettled&&!simple)scrollFrame=requestAnimationFrame(animateChapters);
 }
 function onMotionChange(){
-  if(reduced()){
+  if(lightweight()){
     for(const node of story.value?.querySelectorAll('[data-chapter]')||[])node.style.setProperty('--drift','0px');
     drift=new WeakMap();
   }
@@ -125,7 +129,8 @@ watch([stage,closing],setScroll);
 onMounted(()=>{
   smoothScroll=createWeddingScroll();
   setScroll();if(props.forceOpen&&remembered!=='closed')remember();
-  motionQuery=window.matchMedia('(prefers-reduced-motion: reduce)');
+  motionQuery=motionPreference;
+  touchDevice.addEventListener?.('change',onMotionChange);
   motionQuery.addEventListener?.('change',onMotionChange);
   window.addEventListener('scroll',updateScroll,{passive:true});
   window.addEventListener('resize',updateScroll,{passive:true});
@@ -135,6 +140,7 @@ onBeforeUnmount(()=>{
   smoothScroll?.destroy();document.documentElement.classList.remove('wedding-story-scroll');
   if(scrollFrame)cancelAnimationFrame(scrollFrame);
   motionQuery?.removeEventListener?.('change',onMotionChange);
+  touchDevice.removeEventListener?.('change',onMotionChange);
   document.documentElement.classList.remove('invitation-locked');
   window.removeEventListener('scroll',updateScroll);window.removeEventListener('resize',updateScroll);
 });
@@ -143,10 +149,10 @@ onBeforeUnmount(()=>{
   <div ref="root" class="experience" :class="{ 'ring-visible':stage!=='sealed' && !closing }">
     <WeddingRing v-if="stage!=='sealed' && !closing" />
     <WeddingBouquet v-if="stage!=='sealed' && !closing" />
-    <section v-if="stage==='sealed'" class="sealed-scene" aria-label="Sealed wedding invitation">
+    <section v-if="stage==='sealed'" class="sealed-scene" :class="{'is-opening':opening}" aria-label="Sealed wedding invitation">
       <button ref="envelope" type="button" class="sealed-envelope" :class="{opening}" :disabled="opening" aria-label="Open wedding invitation" @click="openEnvelope">
         <span class="envelope-back"></span>
-        <span class="envelope-insert"><span>J <i>&amp;</i> C</span><small>With love</small></span>
+        <span class="envelope-insert"><small>A love letter from</small><span>Jericho <i>&amp;</i> Camille</span><small>{{ wedding.wedding_date ? date : 'With love' }}</small></span>
         <span class="envelope-front"></span>
         <span class="envelope-fold">
           <svg class="lace" viewBox="0 0 540 340" preserveAspectRatio="none" aria-hidden="true">
@@ -171,8 +177,8 @@ onBeforeUnmount(()=>{
           <div class="chapter-art">
             <span class="paper-scrap one"></span><span class="paper-scrap two"></span><span class="chapter-number">0{{ i+1 }}</span>
             <div class="floral-backdrop" aria-hidden="true"><img class="flower-spray spray-top" :src="'/wedding-samples/white-floral-spray.svg'" alt=""><img class="flower-spray spray-bottom" :src="'/wedding-samples/white-floral-spray.svg'" alt=""><span v-for="n in 6" :key="n" class="scattered-petal" :class="'petal-'+n"></span></div>
-            <figure v-if="chapter.photo" class="story-photo crumpled-photo"><img :src="chapter.photo.url" :alt="chapter.photo.is_sample?'Temporary stock wedding photograph':chapter.photo.caption||'Wedding photograph'" referrerpolicy="no-referrer" :loading="i===0?'eager':'lazy'"><figcaption v-if="chapter.photo.is_sample">Sample photography</figcaption></figure>
-            <figure v-if="chapter.detail" class="detail-photo crumpled-photo"><img :src="chapter.detail.url" :alt="chapter.detail.is_sample?'Temporary stock wedding photograph':chapter.detail.caption||'Wedding detail'" referrerpolicy="no-referrer" loading="lazy"><figcaption v-if="chapter.detail.is_sample">Sample</figcaption></figure>
+            <figure v-if="chapter.photo" class="story-photo crumpled-photo"><img :src="chapter.photo.url" :alt="chapter.photo.is_sample?'Temporary stock wedding photograph':chapter.photo.caption||'Wedding photograph'" referrerpolicy="no-referrer" decoding="async" :loading="i===0?'eager':'lazy'"><figcaption v-if="chapter.photo.is_sample">Sample photography</figcaption></figure>
+            <figure v-if="chapter.detail" class="detail-photo crumpled-photo"><img :src="chapter.detail.url" :alt="chapter.detail.is_sample?'Temporary stock wedding photograph':chapter.detail.caption||'Wedding detail'" referrerpolicy="no-referrer" decoding="async" loading="lazy"><figcaption v-if="chapter.detail.is_sample">Sample</figcaption></figure>
             <div v-if="!chapter.photo" class="art-monogram">J &amp; C</div>
             <span class="paper-tape"></span>
           </div>
@@ -185,10 +191,10 @@ onBeforeUnmount(()=>{
       <div class="opened-envelope" aria-hidden="true"><div class="open-flap"></div><div class="open-pocket"></div><span>JC</span></div>
       <div class="letter-sheet">
         <div class="letter-heading"><p class="eyebrow">The Estrellados · Wedding invitation</p><p class="letter-monogram">J <i>&amp;</i> C</p><p v-if="guest" class="guest-salutation">Dear {{ guest }},</p><p class="eyebrow">Together with their families</p><h1>Jericho <i>&amp; Camille</i></h1><p class="letter-message">{{ wedding.invitation_message || 'Joyfully invite you to celebrate their wedding and share in the beginning of their next chapter.' }}</p><div class="letter-date">{{ date }}<small>{{ ceremony }}</small></div><p v-if="wedding.ceremony_venue">{{ wedding.ceremony_venue }}</p><p v-if="wedding.ceremony_address" class="address">{{ wedding.ceremony_address }}</p><p class="scroll-letter" aria-hidden="true">Unfold the details ↓</p></div>
-        <div v-if="couple" class="letter-photo-garden"><img class="letter-floral left" :src="'/wedding-samples/white-floral-spray.svg'" alt="" aria-hidden="true"><img class="letter-floral right" :src="'/wedding-samples/white-floral-spray.svg'" alt="" aria-hidden="true"><figure class="letter-image crumpled-photo"><img :src="couple.url" :alt="couple.is_sample?'Temporary stock wedding photograph':couple.caption||'Wedding artwork'" referrerpolicy="no-referrer"><figcaption v-if="couple.is_sample">Sample photography</figcaption></figure></div>
+        <div v-if="couple" class="letter-photo-garden"><img class="letter-floral left" :src="'/wedding-samples/white-floral-spray.svg'" alt="" aria-hidden="true"><img class="letter-floral right" :src="'/wedding-samples/white-floral-spray.svg'" alt="" aria-hidden="true"><figure class="letter-image crumpled-photo"><img :src="couple.url" :alt="couple.is_sample?'Temporary stock wedding photograph':couple.caption||'Wedding artwork'" referrerpolicy="no-referrer" decoding="async" loading="lazy"><figcaption v-if="couple.is_sample">Sample photography</figcaption></figure></div>
         <div id="letter-details" class="letter-details"><slot/></div>
-        <section v-if="gallery.length" class="letter-gallery"><p class="eyebrow">In photographs</p><h2>Little pieces <i>of us.</i></h2><div class="gallery-grid"><button class="crumpled-photo" v-for="photo in gallery" :key="photo.url" type="button" @click="showPhoto(photo)"><img :src="photo.url" :alt="photo.is_sample?'Temporary stock wedding photograph':photo.caption||'Wedding photograph'" referrerpolicy="no-referrer" loading="lazy"><small v-if="photo.is_sample">Sample</small><small v-else-if="photo.caption">{{ photo.caption }}</small></button></div></section>
-        <section class="letter-signoff"><img v-if="artwork.closing" :src="artwork.closing.url" :alt="artwork.closing.is_sample?'Temporary stock wedding photograph':'Wedding photograph'" referrerpolicy="no-referrer" loading="lazy"><p class="eyebrow" v-if="artwork.closing?.is_sample">Sample photography</p><p>With love,</p><h2>Jericho <i>&amp; Camille</i></h2><button type="button" class="close-envelope" :disabled="closing" @click="closeEnvelope">Close the envelope <span aria-hidden="true">✧</span></button></section>
+        <section v-if="gallery.length" class="letter-gallery"><p class="eyebrow">In photographs</p><h2>Little pieces <i>of us.</i></h2><div class="gallery-grid"><button class="crumpled-photo" v-for="photo in gallery" :key="photo.url" type="button" @click="showPhoto(photo)"><img :src="photo.url" :alt="photo.is_sample?'Temporary stock wedding photograph':photo.caption||'Wedding photograph'" referrerpolicy="no-referrer" decoding="async" loading="lazy"><small v-if="photo.is_sample">Sample</small><small v-else-if="photo.caption">{{ photo.caption }}</small></button></div></section>
+        <section class="letter-signoff"><img v-if="artwork.closing" :src="artwork.closing.url" :alt="artwork.closing.is_sample?'Temporary stock wedding photograph':'Wedding photograph'" referrerpolicy="no-referrer" decoding="async" loading="lazy"><p class="eyebrow" v-if="artwork.closing?.is_sample">Sample photography</p><p>With love,</p><h2>Jericho <i>&amp; Camille</i></h2><button type="button" class="close-envelope" :disabled="closing" @click="closeEnvelope">Close the envelope <span aria-hidden="true">✧</span></button></section>
       </div>
       <dialog ref="dialog" class="photo-dialog" @close="activePhoto=null"><button type="button" @click="dialog.close()">Close ×</button><img v-if="activePhoto" :src="activePhoto.url" :alt="activePhoto.is_sample?'Temporary stock wedding photograph':activePhoto.caption||'Wedding photograph'" referrerpolicy="no-referrer"></dialog>
     </main>
@@ -216,11 +222,7 @@ onBeforeUnmount(()=>{
 </template>
 <style>
 html.invitation-locked,html.invitation-locked body{overflow:hidden}
-@media(pointer:coarse) and (prefers-reduced-motion:no-preference){
-  html.wedding-story-scroll{scroll-snap-type:y proximity;scroll-padding-top:62px}
-  html.wedding-story-scroll .story-chapter,html.wedding-story-scroll .opened-experience{scroll-snap-align:start;scroll-snap-stop:normal;scroll-margin-top:0}
-}
-@media(prefers-reduced-motion:no-preference){html:not(.invitation-locked){scroll-behavior:smooth}}
+@media(pointer:fine) and (prefers-reduced-motion:no-preference){html:not(.invitation-locked){scroll-behavior:smooth}}
 </style>
 <style scoped>
 .experience{--ink:#302d28;--paper:#fbf9f4;--taupe:#9e8c76;color:var(--ink);min-height:100dvh;background:#e9e5dd;overflow:hidden}.sealed-scene,.story-screen{height:100dvh;min-height:0;width:100%;position:relative;background:radial-gradient(ellipse at 45% 28%,#fdfbf6,#e2dcd0);}.sealed-scene{display:grid;place-items:center;padding:24px}.sealed-envelope{display:block;position:relative;width:min(540px,85vw);aspect-ratio:1.58;background:none;border:0;border-radius:0;padding:0;perspective:1000px;isolation:isolate;color:#534a3d;transition:transform .5s;box-shadow:0 26px 65px #53442b35;transform:rotate(-3deg)}.sealed-envelope:hover{transform:rotate(0) translateY(-5px)}.sealed-envelope:disabled{cursor:default}.sealed-envelope span{margin:0}.envelope-back,.envelope-front,.envelope-fold{position:absolute;inset:0;background:#eee8dc;border:1px solid #c6b9a5}.envelope-insert{position:absolute;inset:8% 7%;background:#fffdf8;display:grid;place-content:center;font:clamp(2rem,7vw,4rem) Georgia,serif;box-shadow:0 0 20px #6f5f4920;transition:transform .7s .13s ease}.envelope-insert small{font:10px system-ui;letter-spacing:.2em;text-transform:uppercase}.envelope-front{background:linear-gradient(145deg,#faf7f0,#e2d7c5);clip-path:polygon(0 0,50% 57%,100% 0,100% 100%,0 100%)}.envelope-fold{background:linear-gradient(165deg,#f6f2e8,#e7ddcd);clip-path:polygon(0 0,100% 0,50% 62%);transform-origin:top;transition:transform .65s ease}.envelope-seal{position:absolute;top:55%;left:50%;transform:translate(-50%,-50%);display:grid;place-items:center;width:clamp(50px,12vw,75px);aspect-ratio:1;border-radius:47%;background:radial-gradient(circle at 35% 25%,#c3ae8d,#9b8261);border:4px double #e0c9a4;color:#fff9ed;font:italic 1.5rem Georgia,serif;box-shadow:1px 4px 6px #68564155;transition:opacity .3s,scale .3s}.envelope-recipient{position:absolute;bottom:12%;left:10%;right:10%;font:italic clamp(1rem,3.8vw,1.8rem) Georgia,serif;overflow-wrap:anywhere}.tap-label{position:absolute;top:calc(100% + 22px);left:0;right:0;letter-spacing:.18em;text-transform:uppercase;font-size:10px;animation:pulse 2.2s infinite}.opening .envelope-fold{transform:rotateX(175deg)}.opening .envelope-insert{transform:translateY(-50%)}.opening .envelope-seal{opacity:0;scale:1.2}.opening .tap-label{opacity:0;animation:none}@keyframes pulse{50%{opacity:.48}}
@@ -336,5 +338,48 @@ html.invitation-locked,html.invitation-locked body{overflow:hidden}
 .gallery-grid::before{top:-12px;right:-8px;rotate:27deg}.gallery-grid::after{bottom:-12px;left:-8px;rotate:205deg}
 @media(max-width:680px){.ring-visible .story-chapter .chapter-layout{padding-left:12px}.flower-spray{width:32%;min-width:85px}.spray-top{right:0;top:1%}.spray-bottom{left:0;bottom:1%}.letter-floral.left{left:-4%}.letter-floral.right{right:-4%}}
 @media(prefers-reduced-motion:reduce){.story-chapter.revealed .flower-spray,.story-chapter.revealed .scattered-petal{animation:none!important}}
+
+
+/* The flap opens first; the letter clears the pocket and rises in front. */
+.sealed-scene .sealed-envelope{overflow:visible}
+.sealed-scene .envelope-insert{inset:6% 7%;z-index:1;align-content:center;justify-items:center;gap:clamp(4px,1vw,10px);font:clamp(15px,4.7vw,32px)/1.15 Georgia,serif;border:1px solid #e0d6c5;outline:1px solid #c9bca355;outline-offset:-8px;padding:10px;color:#6d6250;backface-visibility:hidden}
+.sealed-scene .envelope-insert small{font:clamp(7px,2vw,11px)/1.25 Georgia,serif;letter-spacing:.09em;text-transform:uppercase}
+.sealed-scene .opening .envelope-fold{animation:flap-release .62s var(--ease-fold) both;transition:none}
+.sealed-scene .opening .envelope-insert{animation:letter-extract 1.45s linear both;transition:none}
+.sealed-scene .opening .envelope-seal{opacity:0}
+.sealed-scene .opening .envelope-recipient,.sealed-scene .opening .tap-label{opacity:0;transition:opacity .18s ease}
+@keyframes flap-release{0%{transform:rotateX(0);z-index:3}55%{transform:rotateX(115deg);z-index:3}100%{transform:rotateX(178deg);z-index:0}}
+@keyframes letter-extract{
+  0%,38%{transform:translate3d(0,0,0);z-index:1;opacity:1;animation-timing-function:cubic-bezier(.2,.75,.25,1)}
+  62%{transform:translate3d(0,-69%,0);z-index:1;opacity:1}
+  63%{transform:translate3d(0,-70%,0);z-index:5;opacity:1;animation-timing-function:cubic-bezier(.16,1,.3,1)}
+  88%,100%{transform:translate3d(0,-32%,0) scale(1.08);z-index:5;opacity:1}
+}
+.is-opening .sealed-envelope{animation:envelope-settle 1.45s var(--ease-out) both}
+@keyframes envelope-settle{0%,38%{translate:0 0}88%,100%{translate:0 7%}}
+/* One background layer; no full-screen noise filter or live header blur. */
+.experience{background:#e5dfd1;isolation:isolate}
+.experience::before{background:#e5dfd1 url('/wedding-samples/floral-background.webp') center/cover no-repeat;opacity:1;z-index:-1;filter:none}
+.scroll-story .story-top{background:#faf7f0;backdrop-filter:none}
+.scroll-cue span{animation:none}
+.crumpled-photo::after{mix-blend-mode:normal;opacity:.13;animation:none!important}
+.story-chapter.revealed .crumpled-photo::after{opacity:.13}
+.story-chapter.revealed .story-photo{animation:photo-light-unfold .78s var(--ease-out) both;clip-path:none}
+@keyframes photo-light-unfold{0%{opacity:0;translate:0 18px;scale:.94 .91;rotate:4deg}100%{opacity:1;translate:0 0;scale:1;rotate:0}}
+.story-chapter.revealed .detail-photo{animation-duration:.72s}
+.story-chapter.revealed .chapter-copy{animation-duration:.65s}
+.story-chapter.revealed .flower-spray,.story-chapter.revealed .scattered-petal{animation:none}
+.flower-spray,.letter-floral{filter:none}
+@media(pointer:coarse),(max-width:680px){
+  .experience{background-size:auto}
+  .story-chapter .chapter-art{transform:none!important}
+  .story-chapter.revealed .story-photo{animation-duration:.58s}
+  .story-chapter.revealed .chapter-copy{animation-duration:.5s}
+  .story-chapter.revealed .detail-photo{animation-duration:.55s}
+  .story-photo,.detail-photo,.letter-image,.gallery-grid button{box-shadow:0 4px 12px #443b2b26}
+  .crumpled-photo::after,.story-chapter.revealed .crumpled-photo::after{opacity:.10}
+  .sealed-scene .envelope-front::before,.sealed-scene .envelope-front::after,.sealed-scene .envelope-fold{filter:none}
+}
+@media(prefers-reduced-motion:reduce){.sealed-scene .opening .envelope-insert,.sealed-scene .opening .envelope-fold,.is-opening .sealed-envelope,.story-chapter.revealed .story-photo{animation:none!important}}
 
 </style>
