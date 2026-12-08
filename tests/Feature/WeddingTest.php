@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Invitation;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Tests\TestCase;
 
 class WeddingTest extends TestCase
@@ -53,6 +54,35 @@ class WeddingTest extends TestCase
         $this->get('/hosts/guests/print?status=pending')->assertOk()->assertSee('Guest 26')->assertDontSee('Replied')
             ->assertViewHas('guests', fn ($guests) => $guests->count() === 26);
         $this->get('/hosts/guests/print?status=confirmed')->assertSee('Replied')->assertSee(route('qr', $confirmed))->assertDontSee('Guest 26');
+    }
+
+    public function test_wedding_settings_are_editable_and_public_details_are_shared(): void
+    {
+        $this->get('/')->assertViewHas('data', fn ($data) =>
+            $data['wedding']['wedding_date'] === '2027-01-16'
+            && $data['wedding']['ceremony_time'] === '09:00'
+            && $data['wedding']['motif'] === 'White'
+            && $data['wedding']['ceremony_venue'] === null);
+        $this->get('/hosts/settings')->assertRedirect('/hosts/login');
+        $this->post('/hosts/settings', ['motif' => 'Blue'])->assertRedirect('/hosts/login');
+        $this->actingAs(User::factory()->create());
+        $this->get('/hosts/settings')->assertOk();
+        $this->post('/hosts/settings', ['ceremony_time' => 'invalid'])->assertSessionHasErrors('ceremony_time');
+        $this->post('/hosts/settings', [
+            'wedding_date' => '2027-01-17', 'ceremony_time' => '10:30',
+            'ceremony_venue' => 'Test venue', 'motif' => 'White',
+            'photo' => UploadedFile::fake()->image('couple.jpg'),
+        ])->assertRedirect('/hosts/settings');
+        $this->post('/hosts/logout');
+        $this->get('/')->assertViewHas('data', fn ($data) =>
+            $data['wedding']['wedding_date'] === '2027-01-17'
+            && $data['wedding']['ceremony_venue'] === 'Test venue'
+            && $data['wedding']['photo_url'] === route('wedding.photo'));
+        $this->get('/wedding-photo')->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+        $guest = Invitation::create(['invited_name' => 'Test guest', 'token' => 'settings-test']);
+        $this->get('/rsvp/'.$guest->token)->assertViewHas('data', fn ($data) => $data['wedding']['ceremony_time'] === '10:30');
+        $this->actingAs(User::factory()->create())->post('/hosts/settings', ['remove_photo' => '1'])->assertRedirect('/hosts/settings');
+        $this->get('/wedding-photo')->assertNotFound();
     }
 
     public function test_host_controls_are_private_and_invalid_invitations_fail(): void
