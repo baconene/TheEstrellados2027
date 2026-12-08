@@ -128,9 +128,9 @@ onBeforeUnmount(()=>{
   </div>
 </template>
 <style scoped>
-.ring-ornament{position:fixed;left:clamp(9px,2.8vw,44px);top:43%;width:clamp(64px,11vw,150px);aspect-ratio:1;z-index:8;pointer-events:none;filter:drop-shadow(0 9px 7px #6b4a2325);animation:ring-in 1s cubic-bezier(.16,1,.3,1) both}
+.ring-ornament{position:fixed;left:clamp(0px,.65vw,8px);top:calc(72px + env(safe-area-inset-top,0px));width:clamp(72px,10vw,138px);aspect-ratio:1;z-index:8;pointer-events:none;filter:drop-shadow(0 9px 7px #6b4a2325);animation:ring-in 1s cubic-bezier(.16,1,.3,1) both}
 canvas{width:100%;height:100%;display:block}.ring-fallback{position:absolute;inset:20%;border:clamp(6px,1vw,12px) solid #b88d45;border-radius:50%;transform:rotate(-27deg) scaleX(.8);box-shadow:inset 2px 2px 4px #68471c,0 0 0 2px #f6dc93,3px 4px 2px #795d2d;background:transparent}
 @keyframes ring-in{from{opacity:0;translate:-10px 8px}to{opacity:1;translate:0 0}}
-@media(max-width:680px){.ring-ornament{width:54px;left:1px;top:34%;z-index:4;opacity:.82;filter:drop-shadow(0 3px 3px #6b4a2325)}}
+@media(max-width:680px){.ring-ornament{width:62px;left:0;top:calc(67px + env(safe-area-inset-top,0px));z-index:4;opacity:.94;filter:drop-shadow(0 3px 3px #6b4a2325)}}
 @media(prefers-reduced-motion:reduce){.ring-ornament{animation:none}}
 </style>
