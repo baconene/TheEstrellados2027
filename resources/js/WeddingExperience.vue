@@ -2,16 +2,19 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 const props = defineProps({ wedding: Object, guest: String, forceOpen: Boolean });
 const storageKey = 'estrellados:opened:v3:' + window.location.pathname;
-const readOpened = () => { try { return sessionStorage.getItem(storageKey) === '1'; } catch { return false; } };
-const stage = ref(props.forceOpen || readOpened() ? 'letter' : 'sealed');
+const readOpened = () => { try { return sessionStorage.getItem(storageKey); } catch { return null; } };
+const remembered = readOpened();
+const stage = ref(remembered === 'closed' ? 'sealed' : props.forceOpen || remembered === '1' ? 'letter' : 'sealed');
 const step = ref(0);
-const frame = ref(null);
+const root = ref(null);
+const envelope = ref(null);
+const story = ref(null);
 const letter = ref(null);
-const direction = ref('forward');
+const closing = ref(false);
 const opening = ref(false);
 const activePhoto = ref(null);
 const dialog = ref(null);
-let timer, touchX = null, touchY = null;
+let timer, observer, scrollFrame;
 const artwork = computed(() => props.wedding.artwork || {});
 const original = computed(() => props.wedding.photo_url ? {url:props.wedding.photo_url,caption:'Wedding artwork'} : null);
 const couple = computed(() => artwork.value.collage && !artwork.value.collage.is_sample ? artwork.value.collage : original.value || artwork.value.collage);
@@ -22,67 +25,136 @@ const chapters = computed(() => [
   {k:'journey',label:'Chapter IV · Together',title:'Our journey',copy:props.wedding.story_journey || 'Love is in the little things, and in all the moments we choose to share.',photo:artwork.value.memory_2 || couple.value,detail:artwork.value.gallery_2},
   {k:'forever',label:'Chapter V · A new chapter',title:'Here’s to forever',copy:props.wedding.story_forever || 'And now, a new chapter awaits. We would love for you to be part of it.',photo:artwork.value.memory_3 || couple.value,detail:artwork.value.closing},
 ]);
-const current = computed(() => chapters.value[step.value]);
+
 const gallery = computed(() => ['gallery_1','gallery_2','gallery_3','gallery_4'].map(k=>artwork.value[k]).filter(Boolean));
 const date = computed(() => props.wedding.wedding_date ? new Intl.DateTimeFormat('en-US',{dateStyle:'full',timeZone:'Asia/Manila'}).format(new Date(props.wedding.wedding_date+'T12:00:00+08:00')) : 'Date to follow');
 const ceremony = computed(() => {const t=props.wedding.ceremony_time;if(!t)return 'Time to follow';const [h,m]=t.split(':').map(Number);return (h%12||12)+':'+String(m).padStart(2,'0')+' '+(h>=12?'PM':'AM');});
 const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-function remember(){try{sessionStorage.setItem(storageKey,'1')}catch{}}
-function focusFrame(){nextTick(()=>frame.value?.focus({preventScroll:true}));}
-function openEnvelope(){if(opening.value)return;opening.value=true;remember();timer=window.setTimeout(()=>{stage.value='story';focusFrame()},reduced()?0:850);}
-function openLetter(){remember();stage.value='letter';nextTick(()=>{window.scrollTo({top:0,behavior:'instant'});letter.value?.focus({preventScroll:true});});}
-function advance(){if(stage.value!=='story')return;if(step.value===chapters.value.length-1){openLetter();return;}direction.value='forward';step.value++;focusFrame();}
-function previous(){if(step.value===0)return;direction.value='back';step.value--;focusFrame();}
-function replay(){window.clearTimeout(timer);step.value=0;direction.value='forward';opening.value=false;stage.value='sealed';nextTick(()=>window.scrollTo(0,0));}
-function keys(e){if(stage.value!=='story'||e.altKey||e.ctrlKey||e.metaKey)return;if(e.key==='ArrowRight'){e.preventDefault();advance();}if(e.key==='ArrowLeft'){e.preventDefault();previous();}if(e.key==='Escape')openLetter();}
-function swipeStart(e){touchX=e.changedTouches[0].clientX;touchY=e.changedTouches[0].clientY;}
-function swipeEnd(e){if(touchX===null)return;const dx=e.changedTouches[0].clientX-touchX;const dy=e.changedTouches[0].clientY-touchY;touchX=touchY=null;if(Math.abs(dx)>65&&Math.abs(dx)>Math.abs(dy)*1.4){dx<0?advance():previous();}}
+function remember(value='1'){try{sessionStorage.setItem(storageKey,value)}catch{}}
+function setupChapters(){
+  observer?.disconnect();
+  if (!story.value || !('IntersectionObserver' in window)) return;
+  observer = new IntersectionObserver(entries => {
+    for(const entry of entries){
+      if(entry.isIntersecting) {
+        entry.target.classList.add('revealed');
+        step.value=Number(entry.target.dataset.chapter);
+      }
+    }
+  },{threshold:.32});
+  story.value.querySelectorAll('[data-chapter]').forEach(el=>observer.observe(el));
+}
+function openEnvelope(){
+  if(opening.value || closing.value)return;
+  opening.value=true;
+  remember();
+  timer=window.setTimeout(async()=>{
+    stage.value='story';opening.value=false;await nextTick();
+    window.scrollTo({top:0,behavior:'instant'});
+    setupChapters();story.value?.focus({preventScroll:true});
+  },reduced()?0:950);
+}
+function closeEnvelope(){
+  if(closing.value)return;
+  closing.value=true;
+  observer?.disconnect();
+  remember('closed');
+  timer=window.setTimeout(async()=>{
+    stage.value='sealed';step.value=0;opening.value=false;closing.value=false;
+    await nextTick();window.scrollTo({top:0,behavior:'instant'});
+    envelope.value?.focus({preventScroll:true});
+  },reduced()?0:1900);
+}
 function showPhoto(photo){activePhoto.value=photo;nextTick(()=>dialog.value?.showModal());}
-const setScroll = value => {document.documentElement.classList.toggle('invitation-locked',value!=='letter');};
-watch(stage,setScroll);
-onMounted(()=>{setScroll(stage.value);window.addEventListener('keydown',keys);if(props.forceOpen)remember();});
-onBeforeUnmount(()=>{window.clearTimeout(timer);document.documentElement.classList.remove('invitation-locked');window.removeEventListener('keydown',keys);});
+function setScroll(){document.documentElement.classList.toggle('invitation-locked',stage.value==='sealed'||closing.value);}
+function updateScroll(){
+  if(scrollFrame)return;
+  scrollFrame=requestAnimationFrame(()=>{
+    scrollFrame=null;
+    if(stage.value!=='story'||!story.value||reduced())return;
+    const h=window.innerHeight || 1;
+    for(const node of story.value.querySelectorAll('[data-chapter]')){
+      const box=node.getBoundingClientRect();
+      if(box.bottom<0||box.top>h)continue;
+      const offset=Math.max(-1,Math.min(1,(box.top+box.height/2-h/2)/h));
+      node.style.setProperty('--drift', (offset*28)+'px');
+    }
+  });
+}
+watch([stage,closing],setScroll);
+onMounted(()=>{setScroll();if(props.forceOpen&&remembered!=='closed')remember();window.addEventListener('scroll',updateScroll,{passive:true});});
+onBeforeUnmount(()=>{window.clearTimeout(timer);observer?.disconnect();if(scrollFrame)cancelAnimationFrame(scrollFrame);document.documentElement.classList.remove('invitation-locked');window.removeEventListener('scroll',updateScroll);});
 </script>
 <template>
-  <div class="experience">
+  <div ref="root" class="experience">
     <section v-if="stage==='sealed'" class="sealed-scene" aria-label="Sealed wedding invitation">
-      <button type="button" class="sealed-envelope" :class="{opening}" :disabled="opening" aria-label="Open wedding invitation" @click="openEnvelope">
-        <span class="envelope-back"></span><span class="envelope-insert"><span>J <i>&amp;</i> C</span><small>With love</small></span>
-        <span class="envelope-front"></span><span class="envelope-fold"></span><span class="envelope-seal">JC</span>
-        <span class="envelope-recipient">{{ guest ? 'For '+guest : 'The Estrellados' }}</span>
-        <span class="tap-label">Tap to open</span>
+      <button ref="envelope" type="button" class="sealed-envelope" :class="{opening}" :disabled="opening" aria-label="Open wedding invitation" @click="openEnvelope">
+        <span class="envelope-back"></span>
+        <span class="envelope-insert"><span>J <i>&amp;</i> C</span><small>With love</small></span>
+        <span class="envelope-front"></span>
+        <span class="envelope-fold">
+          <svg class="lace" viewBox="0 0 540 340" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M5 8 L270 204 L535 8" fill="none" stroke="#c8c1b2" stroke-width="15" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1 13"/>
+            <path d="M5 8 L270 204 L535 8" fill="none" stroke="#fffef9" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1 13"/>
+            <path d="M5 8 L270 204 L535 8" fill="none" stroke="#ded9ce" stroke-width="2" stroke-linecap="round" stroke-dasharray="2 5"/>
+            <path d="M5 4 L270 197 L535 4" fill="none" stroke="#fefbf5" stroke-width="4"/>
+          </svg>
+          <span class="envelope-title"><small>A love letter from</small><i>Jericho &amp; Camille</i></span>
+        </span>
+        <span class="envelope-seal"><span class="seal-flourish">❦</span><i>J &amp; C</i></span>
+        <span class="envelope-recipient" v-if="guest">For {{ guest }}</span>
+        <span class="tap-label">Open the invitation</span>
       </button>
     </section>
-    <section v-else-if="stage==='story'" class="story-screen" aria-label="Our love story" @touchstart.passive="swipeStart" @touchend.passive="swipeEnd">
-      <div class="story-top"><span>J &amp; C — 2027</span><button type="button" class="subtle" @click="openLetter">Skip to invitation ↗</button></div>
-      <div class="story-progress" aria-label="Story progress"><span v-for="(chapter,i) in chapters" :key="chapter.k" :class="{done:i<=step}" :aria-current="i===step?'step':undefined"></span></div>
-      <div ref="frame" class="story-frame" tabindex="-1">
-        <Transition :name="direction==='back'?'chapter-back':'chapter'" mode="out-in">
-          <div :key="current.k" class="chapter-layout" :class="current.k">
-            <div class="chapter-art">
-              <span class="paper-scrap one"></span><span class="paper-scrap two"></span><span class="chapter-number">0{{ step+1 }}</span>
-              <figure v-if="current.photo" class="story-photo"><img :src="current.photo.url" :alt="current.photo.is_sample?'Temporary stock wedding photograph':current.photo.caption||'Wedding photograph'" referrerpolicy="no-referrer" fetchpriority="high"><figcaption v-if="current.photo.is_sample">Sample photography</figcaption></figure>
-              <figure v-if="current.detail" class="detail-photo"><img :src="current.detail.url" :alt="current.detail.is_sample?'Temporary stock wedding photograph':current.detail.caption||'Wedding detail'" referrerpolicy="no-referrer"><figcaption v-if="current.detail.is_sample">Sample</figcaption></figure>
-              <div v-if="!current.photo" class="art-monogram">J &amp; C</div>
-              <span class="paper-tape"></span>
-            </div>
-            <div class="chapter-copy"><p class="eyebrow">{{ current.label }}</p><h1>{{ current.title }}</h1><div class="chapter-rule">✧</div><p>{{ current.copy }}</p></div>
-          </div>
-        </Transition>
+    <section v-if="stage==='story'" ref="story" tabindex="-1" class="scroll-story" aria-label="Our love story">
+      <div class="story-top"><span>J &amp; C — {{ wedding.wedding_date?.slice(0,4) || '2027' }}</span><span class="chapter-counter">{{ step+1 }} / {{ chapters.length }}</span>
+        <div class="story-progress" aria-label="Story progress"><span v-for="(chapter,i) in chapters" :key="chapter.k" :class="{done:i<=step}"></span></div>
       </div>
-      <div class="story-nav"><button type="button" class="subtle previous" :disabled="step===0" @click="previous">← Back</button><span>{{ step+1 }} / {{ chapters.length }}</span><button type="button" class="next" @click="advance">{{ step===chapters.length-1?'Read invitation':'Next chapter' }} →</button></div>
+      <section v-for="(chapter,i) in chapters" :key="chapter.k" :data-chapter="i" class="story-chapter" :class="[chapter.k,{revealed:i===0}]">
+        <div class="chapter-layout">
+          <div class="chapter-art">
+            <span class="paper-scrap one"></span><span class="paper-scrap two"></span><span class="chapter-number">0{{ i+1 }}</span>
+            <figure v-if="chapter.photo" class="story-photo"><img :src="chapter.photo.url" :alt="chapter.photo.is_sample?'Temporary stock wedding photograph':chapter.photo.caption||'Wedding photograph'" referrerpolicy="no-referrer" :loading="i===0?'eager':'lazy'"><figcaption v-if="chapter.photo.is_sample">Sample photography</figcaption></figure>
+            <figure v-if="chapter.detail" class="detail-photo"><img :src="chapter.detail.url" :alt="chapter.detail.is_sample?'Temporary stock wedding photograph':chapter.detail.caption||'Wedding detail'" referrerpolicy="no-referrer" loading="lazy"><figcaption v-if="chapter.detail.is_sample">Sample</figcaption></figure>
+            <div v-if="!chapter.photo" class="art-monogram">J &amp; C</div>
+            <span class="paper-tape"></span>
+          </div>
+          <div class="chapter-copy"><p class="eyebrow">{{ chapter.label }}</p><h1>{{ chapter.title }}</h1><div class="chapter-rule">✧</div><p>{{ chapter.copy }}</p></div>
+        </div>
+        <p class="scroll-cue" aria-hidden="true">{{ i===chapters.length-1?'Your invitation awaits':'Scroll to continue' }} <span>↓</span></p>
+      </section>
     </section>
-    <main v-else ref="letter" tabindex="-1" class="opened-experience">
+    <main v-if="stage!=='sealed'" ref="letter" tabindex="-1" class="opened-experience">
       <div class="opened-envelope" aria-hidden="true"><div class="open-flap"></div><div class="open-pocket"></div><span>JC</span></div>
       <div class="letter-sheet">
-        <div class="letter-heading"><p class="eyebrow">The Estrellados · Wedding invitation</p><p class="letter-monogram">J <i>&amp;</i> C</p><p v-if="guest" class="guest-salutation">Dear {{ guest }},</p><p class="eyebrow">Together with their families</p><h1>Jericho <i>&amp; Camille</i></h1><p class="letter-message">{{ wedding.invitation_message || 'Joyfully invite you to celebrate their wedding and share in the beginning of their next chapter.' }}</p><div class="letter-date">{{ date }}<small>{{ ceremony }}</small></div><p v-if="wedding.ceremony_venue">{{ wedding.ceremony_venue }}</p><p v-if="wedding.ceremony_address" class="address">{{ wedding.ceremony_address }}</p><a class="scroll-letter" href="#letter-details">Unfold the details ↓</a></div>
+        <div class="letter-heading"><p class="eyebrow">The Estrellados · Wedding invitation</p><p class="letter-monogram">J <i>&amp;</i> C</p><p v-if="guest" class="guest-salutation">Dear {{ guest }},</p><p class="eyebrow">Together with their families</p><h1>Jericho <i>&amp; Camille</i></h1><p class="letter-message">{{ wedding.invitation_message || 'Joyfully invite you to celebrate their wedding and share in the beginning of their next chapter.' }}</p><div class="letter-date">{{ date }}<small>{{ ceremony }}</small></div><p v-if="wedding.ceremony_venue">{{ wedding.ceremony_venue }}</p><p v-if="wedding.ceremony_address" class="address">{{ wedding.ceremony_address }}</p><p class="scroll-letter" aria-hidden="true">Unfold the details ↓</p></div>
         <figure v-if="couple" class="letter-image"><img :src="couple.url" :alt="couple.is_sample?'Temporary stock wedding photograph':couple.caption||'Wedding artwork'" referrerpolicy="no-referrer"><figcaption v-if="couple.is_sample">Sample photography</figcaption></figure>
         <div id="letter-details" class="letter-details"><slot/></div>
         <section v-if="gallery.length" class="letter-gallery"><p class="eyebrow">In photographs</p><h2>Little pieces <i>of us.</i></h2><div class="gallery-grid"><button v-for="photo in gallery" :key="photo.url" type="button" @click="showPhoto(photo)"><img :src="photo.url" :alt="photo.is_sample?'Temporary stock wedding photograph':photo.caption||'Wedding photograph'" referrerpolicy="no-referrer" loading="lazy"><small v-if="photo.is_sample">Sample</small><small v-else-if="photo.caption">{{ photo.caption }}</small></button></div></section>
-        <section class="letter-signoff"><img v-if="artwork.closing" :src="artwork.closing.url" :alt="artwork.closing.is_sample?'Temporary stock wedding photograph':'Wedding photograph'" referrerpolicy="no-referrer" loading="lazy"><p class="eyebrow" v-if="artwork.closing?.is_sample">Sample photography</p><p>With love,</p><h2>Jericho <i>&amp; Camille</i></h2><button type="button" class="subtle" @click="replay">Replay our story ↻</button><a class="host-access" href="/hosts">Host sign in</a></section>
+        <section class="letter-signoff"><img v-if="artwork.closing" :src="artwork.closing.url" :alt="artwork.closing.is_sample?'Temporary stock wedding photograph':'Wedding photograph'" referrerpolicy="no-referrer" loading="lazy"><p class="eyebrow" v-if="artwork.closing?.is_sample">Sample photography</p><p>With love,</p><h2>Jericho <i>&amp; Camille</i></h2><button type="button" class="close-envelope" :disabled="closing" @click="closeEnvelope">Close the envelope <span aria-hidden="true">✧</span></button></section>
       </div>
       <dialog ref="dialog" class="photo-dialog" @close="activePhoto=null"><button type="button" @click="dialog.close()">Close ×</button><img v-if="activePhoto" :src="activePhoto.url" :alt="activePhoto.is_sample?'Temporary stock wedding photograph':activePhoto.caption||'Wedding photograph'" referrerpolicy="no-referrer"></dialog>
     </main>
+    <div v-if="closing" class="closing-scene" role="status" aria-label="Closing the invitation">
+      <div class="sealed-envelope closing-envelope" aria-hidden="true">
+        <span class="envelope-back"></span>
+        <span class="envelope-insert"><span>J <i>&amp;</i> C</span><small>With love</small></span>
+        <span class="envelope-front"></span>
+        <span class="envelope-fold">
+          <svg class="lace" viewBox="0 0 540 340" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M5 8 L270 204 L535 8" fill="none" stroke="#c8c1b2" stroke-width="15" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1 13"/>
+            <path d="M5 8 L270 204 L535 8" fill="none" stroke="#fffef9" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1 13"/>
+            <path d="M5 8 L270 204 L535 8" fill="none" stroke="#ded9ce" stroke-width="2" stroke-linecap="round" stroke-dasharray="2 5"/>
+            <path d="M5 4 L270 197 L535 4" fill="none" stroke="#fefbf5" stroke-width="4"/>
+          </svg>
+          <span class="envelope-title"><small>A love letter from</small><i>Jericho &amp; Camille</i></span>
+        </span>
+        <span class="envelope-seal"><span class="seal-flourish">❦</span><i>J &amp; C</i></span>
+        <span class="envelope-recipient" v-if="guest">For {{ guest }}</span>
+        <span class="tap-label">Open the invitation</span>
+      </div>
+      <span class="closing-paper" aria-hidden="true"><span>Jericho &amp; Camille</span><i>With love</i></span>
+    </div>
   </div>
 </template>
 <style>
@@ -95,4 +167,59 @@ html.invitation-locked,html.invitation-locked body{overflow:hidden}
 @media(max-width:680px){.chapter-layout{grid-template-columns:1fr;gap:8px;padding:4px 8px;max-width:420px}.chapter-art{height:min(42dvh,350px)}.chapter-copy{text-align:center}.chapter-copy h1{font-size:clamp(2.7rem,11vw,4rem)}.chapter-copy p:last-child{font-size:1rem;margin:.3rem 0;line-height:1.35}.chapter-copy .eyebrow{margin:.3rem 0}.chapter-rule{margin:.3rem 0}.story-screen{gap:7px}.story-top>span{font-size:.85rem}.story-nav .next{padding:.7rem .75rem}.letter-sheet{padding:22px 15px}.letter-sheet:before{inset:6px}.letter-heading{padding:1.5rem .25rem}.letter-heading h1{font-size:clamp(3rem,12vw,5rem)}}
 @media(max-height:520px) and (min-width:600px){.chapter-art{height:55dvh}.chapter-copy h1{font-size:2.8rem}.chapter-copy p:last-child{font-size:.95rem}.story-screen{padding:10px 18px;gap:6px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+/* Portrait oil-painted stationery, with native document scrolling. */
+.experience{background:#e5dfd1 url('/wedding-samples/floral-background.webp') center top/cover fixed no-repeat;position:relative}
+.experience::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.12;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%23877b66' filter='url(%23n)' d='M0 0h160v160H0z'/%3E%3C/svg%3E")}
+.sealed-scene{background:transparent;position:relative;min-height:100svh;padding:20px}
+.sealed-envelope{width:min(570px,90vw);aspect-ratio:1.53;transform:none;box-shadow:0 16px 28px #29281a55,0 1px 3px #61594445;isolation:isolate;color:#665e4e;border-radius:3px}
+.sealed-envelope:hover{transform:translateY(-3px)}
+.envelope-back,.envelope-front,.envelope-fold{border-color:#d6cfc0;background-color:#f9f6ef;border-radius:3px}
+.envelope-front{background:linear-gradient(139deg,#ede8df 0%,#f9f6f0 48%,#f4efe6 100%);clip-path:none}
+.envelope-front::before,.envelope-front::after{content:'';position:absolute;inset:0;background:linear-gradient(135deg,#fdfbf6,#eee8de);clip-path:polygon(0 0,52% 58%,0 100%);filter:drop-shadow(1px 1px 1px #c6b9a8)}
+.envelope-front::after{transform:scaleX(-1)}
+.envelope-insert{z-index:1;background:#fffdf7;color:#675e50}
+.envelope-front{z-index:2}
+.envelope-fold{z-index:3;clip-path:none;background:none;border:0;transform-origin:top;transition:transform .72s cubic-bezier(.2,.7,.2,1);filter:drop-shadow(0 2px 2px #a69b8b55)}
+.envelope-fold::before{content:'';position:absolute;inset:0;background:linear-gradient(165deg,#fffdf8,#f4efe6);clip-path:polygon(0 0,100% 0,50% 62%)}
+.lace{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:.95}
+.envelope-title{position:absolute;top:7%;left:12%;right:12%;text-align:center;display:grid;gap:2px;color:#746b5b}
+.envelope-title small,.tap-label{font:clamp(8px,2.25vw,13px) Georgia,serif;text-transform:uppercase;letter-spacing:.11em}
+.envelope-title i{font:italic clamp(22px,5.7vw,40px) 'Snell Roundhand','URW Chancery L','Brush Script MT',Georgia,serif;line-height:1.15}
+.envelope-seal{z-index:4;top:59%;width:clamp(50px,15vw,84px);aspect-ratio:.86;border-radius:49% 51% 46% 54%;border:4px double #d9d0be;background:radial-gradient(ellipse at 35% 25%,#fdfbf3,#e0d8c9);color:#a29a8b;box-shadow:1px 3px 6px #65594745;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;text-shadow:1px 1px 0 #fff;transition:opacity .3s,scale .3s}
+.envelope-seal i{font:italic clamp(10px,2.7vw,16px) Georgia,serif}.seal-flourish{font:clamp(15px,4vw,23px) Georgia,serif;line-height:1}
+.envelope-recipient{z-index:3;bottom:20%;font:italic clamp(10px,2.8vw,16px) Georgia,serif}
+.tap-label{z-index:3;top:auto;bottom:7%;animation:none;color:#746b5b}
+.opening .envelope-fold{transform:rotateX(178deg);z-index:0}.opening .envelope-insert{transform:translateY(-52%)}.opening .envelope-title{opacity:0}.opening .envelope-seal{opacity:0}
+.scroll-story{position:relative;width:100%;outline:none;background:rgba(249,246,237,.82)}
+.scroll-story .story-top{position:sticky;top:0;z-index:6;display:grid;grid-template-columns:1fr auto;width:100%;max-width:none;background:rgba(250,247,240,.94);backdrop-filter:blur(8px);padding:14px clamp(16px,5vw,48px) 12px;gap:8px;box-shadow:0 1px 0 #b8ac9940}
+.chapter-counter{font:11px system-ui;letter-spacing:.13em;color:#756b5b}
+.scroll-story .story-progress{grid-column:1/-1;width:100%;max-width:none;margin:0}
+.story-chapter{position:relative;min-height:calc(100svh - 62px);display:grid;place-items:center;align-content:center;padding:clamp(22px,5vw,50px) 14px 65px;scroll-margin-top:62px;border-bottom:1px solid #b5a88f40;overflow:clip}
+.story-chapter:nth-of-type(even){background:#f7f4ed75}
+.story-chapter .chapter-layout{margin:auto;min-width:0}
+.story-chapter .chapter-art{transform:translateY(var(--drift,0px))}
+.story-chapter .chapter-copy,.story-chapter .chapter-art{transition:opacity .85s ease,translate .85s cubic-bezier(.2,.8,.2,1)}
+@supports (animation-timeline:view()){.story-chapter .chapter-copy{animation:chapter-in linear both;animation-timeline:view();animation-range:entry 0% entry 75%}.story-chapter .chapter-art{animation:chapter-in linear both;animation-timeline:view();animation-range:entry 0% entry 65%}}
+.story-chapter.revealed .story-photo{animation:photo-arrive .8s cubic-bezier(.2,.75,.2,1) both}
+@keyframes chapter-in{from{opacity:.25;translate:0 32px}to{opacity:1;translate:0 0}}
+@keyframes photo-arrive{from{opacity:.4;translate:0 26px}to{opacity:1;translate:0 0}}
+.scroll-cue{position:absolute;bottom:13px;left:0;right:0;text-align:center;margin:0;color:#756c5d;font-size:10px;letter-spacing:.15em;text-transform:uppercase;pointer-events:none}.scroll-cue span{display:block;font-size:23px;line-height:1.25;animation:scroll-drift 1.8s ease-in-out infinite}@keyframes scroll-drift{50%{translate:0 5px}}
+.opened-experience{position:relative;background:transparent;padding-top:clamp(20px,5vw,52px)}
+.letter-sheet{background:linear-gradient(135deg,#fffdf8,#f7f3e9);border-color:#d4cbbb}
+.opened-envelope .open-flap{background:linear-gradient(20deg,#d5cbb9,#f7f2e9)}
+.opened-envelope .open-pocket{background:#e4dbcd}
+.close-envelope{display:block;margin:2rem auto .25rem;border:1px solid #b9ad97;border-radius:0;background:transparent;color:#5d5548;padding:14px 22px;font:italic 1rem Georgia,serif;transition:background .2s}.close-envelope:hover{background:#e9e1d2}.close-envelope span{margin-left:.4em}
+.closing-scene{position:fixed;inset:0;z-index:30;display:grid;place-items:center;background:#e5dfd1 url('/wedding-samples/floral-background.webp') center/cover no-repeat;animation:closing-fade .25s ease both;perspective:1000px}
+.closing-envelope{position:relative;grid-area:1/1;z-index:2;pointer-events:none}
+.closing-envelope .envelope-fold{animation:fold-shut 1.9s ease both}.closing-envelope .envelope-seal{animation:seal-back 1.9s ease both}.closing-envelope .envelope-title,.closing-envelope .tap-label,.closing-envelope .envelope-recipient{animation:seal-back 1.9s ease both}
+.closing-paper{grid-area:1/1;z-index:3;display:grid;place-content:center;text-align:center;width:min(470px,74vw);height:min(430px,60vh);background:#fffdf8;border:1px solid #c9bdab;box-shadow:0 4px 24px #554a3530;font:italic clamp(18px,5vw,28px) Georgia,serif;transform-origin:center top;animation:paper-fold 1.9s ease both;color:#766b5b;pointer-events:none}
+.closing-paper i{font-size:.55em;margin-top:10px}
+@keyframes closing-fade{from{opacity:0}to{opacity:1}}
+@keyframes paper-fold{0%{opacity:1;transform:translateY(-38%) rotateX(0) scale(1)}26%{transform:translateY(-36%) rotateX(48deg) scale(.82,.58)}52%{opacity:1;transform:translateY(-14%) rotateX(0) scale(.70,.25)}66%,100%{opacity:0;transform:translateY(18%) scale(.55,.12)}}
+@keyframes fold-shut{0%,50%{transform:rotateX(178deg);z-index:0}85%,100%{transform:rotateX(0);z-index:3}}
+@keyframes seal-back{0%,70%{opacity:0}95%,100%{opacity:1}}
+@media(max-width:680px){.story-chapter{padding:20px 12px 62px;min-height:calc(100svh - 62px)}.story-chapter .chapter-art{height:min(47svh,390px)}.chapter-copy{padding:8px 8px 0}.experience{background-size:auto 100svh;background-repeat:repeat-y}.sealed-envelope{width:min(570px,90vw)}}
+@media(prefers-reduced-motion:reduce){.story-chapter .chapter-art{transform:none}.story-chapter .chapter-copy,.story-chapter .chapter-art,.story-chapter.revealed .story-photo,.scroll-cue span,.closing-paper,.closing-envelope .envelope-fold,.closing-envelope .envelope-seal{animation:none!important;transition:none!important}}
+
 </style>
