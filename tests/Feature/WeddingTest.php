@@ -88,16 +88,16 @@ class WeddingTest extends TestCase
     public function test_invitation_artwork_is_host_managed_and_independent(): void
     {
         $this->post('/hosts/photos/bride', ['photo' => UploadedFile::fake()->image('bride.png')])->assertRedirect('/hosts/login');
-        $this->get('/wedding-artwork/bride')->assertNotFound();
+        $this->get('/wedding-artwork/bride')->assertOk()->assertHeader('Content-Type', 'image/svg+xml');
         $this->actingAs(User::factory()->create());
         $this->post('/hosts/photos/invalid', ['photo' => UploadedFile::fake()->image('photo.jpg')])->assertNotFound();
         $this->post('/hosts/photos/bride', ['photo' => UploadedFile::fake()->create('not-image.txt')])->assertSessionHasErrors('photo');
         $this->post('/hosts/photos/bride', ['photo' => UploadedFile::fake()->image('bride.png'), 'caption' => 'Bride portrait'])->assertRedirect('/hosts/settings');
         $this->post('/hosts/photos/groom', ['photo' => UploadedFile::fake()->image('groom.jpg')])->assertRedirect('/hosts/settings');
-        $this->assertDatabaseCount('wedding_photos', 2);
-        $this->get('/')->assertViewHas('data', fn ($data) => $data['wedding']['artwork']['bride']['caption'] === 'Bride portrait');
+        $this->assertDatabaseCount('wedding_photos', 11);
+        $this->get('/')->assertViewHas('data', fn ($data) => $data['wedding']['artwork']['bride']['caption'] === 'Bride portrait' && ! $data['wedding']['artwork']['bride']['is_sample']);
         $this->post('/hosts/photos/bride', ['photo' => UploadedFile::fake()->image('replacement.jpg'), 'caption' => 'Replacement'])->assertRedirect('/hosts/settings');
-        $this->assertDatabaseCount('wedding_photos', 2);
+        $this->assertDatabaseCount('wedding_photos', 11);
         $this->post('/hosts/photos/bride', ['remove' => '1'])->assertRedirect('/hosts/settings');
         $this->post('/hosts/logout');
         $this->get('/wedding-artwork/bride')->assertNotFound();

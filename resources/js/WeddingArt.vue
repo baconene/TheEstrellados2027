@@ -10,7 +10,11 @@ const clock = ref(Date.now());
 const photos = computed(() => props.wedding.artwork || {});
 const memories = computed(() => ['memory_1','memory_2','memory_3'].map(key => photos.value[key]).filter(Boolean));
 const gallery = computed(() => ['gallery_1','gallery_2','gallery_3','gallery_4'].map(key => photos.value[key]).filter(Boolean));
-const heroPhoto = computed(() => photos.value.collage || (props.wedding.photo_url ? {url:props.wedding.photo_url,caption:'Jericho and Camille'} : null));
+const heroPhoto = computed(() => {
+  const collage = photos.value.collage;
+  if (collage && !collage.is_sample) return collage;
+  return props.wedding.photo_url ? {url:props.wedding.photo_url,caption:'Jericho and Camille'} : collage || null;
+});
 const target = computed(() => props.wedding.wedding_date ? new Date(props.wedding.wedding_date+'T'+(props.wedding.ceremony_time || '09:00')+':00+08:00').getTime() : NaN);
 const remaining = computed(() => Math.max(0,Math.floor((target.value-clock.value)/1000)));
 const countdown = computed(() => [Math.floor(remaining.value/86400),Math.floor(remaining.value/3600)%24,Math.floor(remaining.value/60)%60,remaining.value%60]);
