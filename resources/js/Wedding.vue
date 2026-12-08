@@ -29,10 +29,10 @@ const time = key => {
 <template>
   <header><a href="/" class="brand"><i>J<span>&amp;</span>C</i><span>The Estrellados</span></a><span class="year">Wedding · {{ data.wedding.wedding_date?.slice(0, 4) || "TBD" }}</span></header>
   <main v-if="screen === 'home' || screen === 'invitation'" class="invitation">
-    <section class="paper" aria-labelledby="names">
+    <section class="paper" :class="{ 'paper--photo': data.wedding.photo_url }" :aria-labelledby="data.wedding.photo_url ? undefined : 'names'" :aria-label="data.wedding.photo_url ? 'Wedding invitation artwork' : undefined">
       <img v-if="data.wedding.photo_url" class="couple-photo" :src="data.wedding.photo_url" alt="Jericho and Camille’s wedding photo">
       <div v-if="!data.wedding.photo_url" class="botanical" aria-hidden="true"><span v-for="i in 3" :key="i" class="stem"><b></b><em></em></span></div>
-      <div class="paper-copy">
+      <div v-if="!data.wedding.photo_url" class="paper-copy">
         <p class="eyebrow">The wedding of</p>
         <h1 id="names">Jericho<br><i>&amp; Camille</i></h1>
         <div class="rule">✧</div>

@@ -30,10 +30,9 @@ article{border-top:1px solid var(--line)}.qr{padding:.8rem;background:#efefe6;fl
 .paper:after{border-color:#bcb4a6;z-index:2}
 .paper-copy{text-shadow:none;background:#ffffffd9;border:1px solid #e5e1da;padding:2rem;max-width:90%;margin:2rem 0}
 .paper .rule{color:#a59a87}
-.couple-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center}
-.paper:has(.couple-photo){align-items:end}
-.paper:has(.couple-photo) .paper-copy{padding:1rem 1.5rem}
-.paper:has(.couple-photo) h1{font-size:clamp(2.7rem,5vw,4.5rem);margin:.6rem 0}
+.paper.paper--photo{display:block;min-height:0;background:#fff}
+.paper.paper--photo:after{display:none}
+.couple-photo{display:block;width:100%;height:auto}
 .botanical{opacity:.25;filter:grayscale(1)}
 input,textarea{background:#fff;border:1px solid #c9c6be}
 textarea{width:100%;font:inherit;color:inherit;padding:.75rem .85rem;border-radius:4px;resize:vertical}
@@ -50,4 +49,4 @@ textarea{width:100%;font:inherit;color:inherit;padding:.75rem .85rem;border-radi
 .photo-setting img{width:min(100%,300px);height:auto}
 .photo-setting .check{display:flex;align-items:center;gap:.5rem}
 .photo-setting .check input{width:auto}
-@media(max-width:700px){.paper{min-height:420px}.paper-copy{padding:1rem}.detail-grid,.settings-grid{grid-template-columns:1fr}.settings .toolbar{flex-wrap:wrap}.paper:has(.couple-photo){min-height:480px}}
+@media(max-width:700px){.paper{min-height:420px}.paper-copy{padding:1rem}.detail-grid,.settings-grid{grid-template-columns:1fr}.settings .toolbar{flex-wrap:wrap}.paper.paper--photo{min-height:0}}
