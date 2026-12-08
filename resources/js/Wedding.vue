@@ -1,5 +1,7 @@
 <script setup>
 import { ref } from 'vue';
+import WeddingArt from './WeddingArt.vue';
+import PhotoSettings from './PhotoSettings.vue';
 
 const props = defineProps({ screen: String, data: Object, csrf: String, errors: Array, old: Object, notice: String });
 const opened = ref(null);
@@ -28,25 +30,17 @@ const time = key => {
 
 <template>
   <header><a href="/" class="brand"><i>J<span>&amp;</span>C</i><span>The Estrellados</span></a><span class="year">Wedding · {{ data.wedding.wedding_date?.slice(0, 4) || "TBD" }}</span></header>
-  <main v-if="screen === 'home' || screen === 'invitation'" class="invitation">
-    <section class="paper" :class="{ 'paper--photo': data.wedding.photo_url }" :aria-labelledby="data.wedding.photo_url ? undefined : 'names'" :aria-label="data.wedding.photo_url ? 'Wedding invitation artwork' : undefined">
-      <img v-if="data.wedding.photo_url" class="couple-photo" :src="data.wedding.photo_url" alt="Jericho and Camille’s wedding photo">
-      <div v-if="!data.wedding.photo_url" class="botanical" aria-hidden="true"><span v-for="i in 3" :key="i" class="stem"><b></b><em></em></span></div>
-      <div v-if="!data.wedding.photo_url" class="paper-copy">
-        <p class="eyebrow">The wedding of</p>
-        <h1 id="names">Jericho<br><i>&amp; Camille</i></h1>
-        <div class="rule">✧</div>
-        <p class="date">{{ date("wedding_date") }}</p><p class="small">Ceremony · {{ time("ceremony_time") }}</p>
-      </div>
-    </section>
-    <section class="reply">
+  <main v-if="screen === 'home' || screen === 'invitation'" class="invitation invitation--story">
+    <WeddingArt :wedding="data.wedding" section="hero" :guest="data.name" />
+    <WeddingArt :wedding="data.wedding" section="story" />
+    <section class="reply reply--stationery" id="rsvp">
       <p class="eyebrow">Répondez s’il vous plaît</p>
       <template v-if="screen === 'home'">
         <h2>Join us on<br><i>our wedding day.</i></h2>
         <p>We’d love to have you by our side. Scan the QR code on your invitation or open your personal link to confirm your attendance.</p>
       </template>
       <template v-else-if="data.confirmed">
-        <h2>You’re on<br><i>the guest list.</i></h2>
+        <div class="confirmation-stamp" aria-hidden="true">CONFIRMED</div><h2>You’re on<br><i>the guest list.</i></h2>
         <p>Your attendance is confirmed. We can’t wait to celebrate with you!</p>
       </template>
       <template v-else>
@@ -84,6 +78,7 @@ const time = key => {
       </section>
       <button>Save wedding details</button>
     </form>
+    <PhotoSettings :wedding="data.wedding" :csrf="csrf" />
   </main>
   <main v-else-if="screen === 'login'" class="login">
     <p class="eyebrow">The wedding guest book</p><h1>Host <i>sign in</i></h1>
@@ -124,5 +119,10 @@ const time = key => {
       <article><h3>Guest reminders</h3><p>{{ show("guest_notes") }}</p></article>
     </div>
   </section>
+  <div v-if="screen === 'home' || screen === 'invitation'" class="closing-wrap"><WeddingArt :wedding="data.wedding" section="closing" /></div>
   <footer><span>Jericho &amp; Camille</span><a v-if="screen !== 'dashboard' && screen !== 'settings'" href="/hosts">Host sign in</a></footer>
 </template>
+
+<style scoped>
+.invitation--story{display:flex;flex-direction:column;align-items:stretch;gap:1.25rem;padding:1rem 0 2rem}.reply--stationery{position:relative;background:#f8f6f0;border:1px solid #e3ded3;padding:clamp(1.25rem,5vw,3rem);width:min(100%,650px);margin:1rem auto;text-align:center;overflow:hidden}.reply--stationery>p{margin-inline:auto}.reply--stationery form{text-align:left}.reply--stationery form button{width:100%}.confirmation-stamp{display:inline-block;border:2px solid #837967;color:#837967;padding:.35rem .7rem;letter-spacing:.15em;font-size:.85rem;transform:rotate(-7deg);animation:stamp-in .5s ease-out both}.closing-wrap{width:min(1150px,90%);margin:0 auto 2rem}@keyframes stamp-in{from{opacity:0;transform:scale(1.6) rotate(-7deg)}to{opacity:1;transform:scale(1) rotate(-7deg)}}@media(prefers-reduced-motion:reduce){.confirmation-stamp{animation:none}}
+</style>

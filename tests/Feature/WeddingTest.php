@@ -85,6 +85,26 @@ class WeddingTest extends TestCase
         $this->get('/wedding-photo')->assertNotFound();
     }
 
+    public function test_invitation_artwork_is_host_managed_and_independent(): void
+    {
+        $this->post('/hosts/photos/bride', ['photo' => UploadedFile::fake()->image('bride.png')])->assertRedirect('/hosts/login');
+        $this->get('/wedding-artwork/bride')->assertNotFound();
+        $this->actingAs(User::factory()->create());
+        $this->post('/hosts/photos/invalid', ['photo' => UploadedFile::fake()->image('photo.jpg')])->assertNotFound();
+        $this->post('/hosts/photos/bride', ['photo' => UploadedFile::fake()->create('not-image.txt')])->assertSessionHasErrors('photo');
+        $this->post('/hosts/photos/bride', ['photo' => UploadedFile::fake()->image('bride.png'), 'caption' => 'Bride portrait'])->assertRedirect('/hosts/settings');
+        $this->post('/hosts/photos/groom', ['photo' => UploadedFile::fake()->image('groom.jpg')])->assertRedirect('/hosts/settings');
+        $this->assertDatabaseCount('wedding_photos', 2);
+        $this->get('/')->assertViewHas('data', fn ($data) => $data['wedding']['artwork']['bride']['caption'] === 'Bride portrait');
+        $this->post('/hosts/photos/bride', ['photo' => UploadedFile::fake()->image('replacement.jpg'), 'caption' => 'Replacement'])->assertRedirect('/hosts/settings');
+        $this->assertDatabaseCount('wedding_photos', 2);
+        $this->post('/hosts/photos/bride', ['remove' => '1'])->assertRedirect('/hosts/settings');
+        $this->post('/hosts/logout');
+        $this->get('/wedding-artwork/bride')->assertNotFound();
+        $this->get('/wedding-artwork/groom')->assertOk()->assertHeader('Content-Type', 'image/webp');
+        $this->get('/')->assertViewHas('data', fn ($data) => !isset($data['wedding']['artwork']['bride']) && isset($data['wedding']['artwork']['groom']));
+    }
+
     public function test_host_controls_are_private_and_invalid_invitations_fail(): void
     {
         $this->get('/hosts')->assertRedirect('/hosts/login');

@@ -1,7 +1,11 @@
 <?php
 
 use App\Http\Controllers\WeddingController;
+use App\Http\Controllers\WeddingPhotoController;
 use Illuminate\Support\Facades\Route;
+
+Route::get('/wedding-artwork/{slot}', [WeddingPhotoController::class, 'show'])->name('wedding.artwork');
+Route::post('/hosts/photos/{slot}', [WeddingPhotoController::class, 'save'])->middleware(['auth', 'throttle:30,1'])->name('wedding.artwork.save');
 
 Route::controller(WeddingController::class)->group(function () {
     Route::get('/', 'home');
