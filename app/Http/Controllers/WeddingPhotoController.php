@@ -26,7 +26,7 @@ class WeddingPhotoController extends Controller
     {
         abort_unless(array_key_exists($slot, WeddingPhoto::SLOTS), 404);
         $data = $request->validate([
-            'photo' => ['required_without:remove', 'nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096', 'dimensions:max_width=6000,max_height=6000'],
+            'photo' => ['required_without:remove', 'nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096', 'dimensions:max_width=4000,max_height=4000'],
             'caption' => ['nullable', 'string', 'max:200'],
             'remove' => ['nullable', 'boolean'],
         ]);

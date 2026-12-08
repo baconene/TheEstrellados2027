@@ -15,15 +15,19 @@ const target = computed(() => props.wedding.wedding_date ? new Date(props.weddin
 const remaining = computed(() => Math.max(0,Math.floor((target.value-clock.value)/1000)));
 const countdown = computed(() => [Math.floor(remaining.value/86400),Math.floor(remaining.value/3600)%24,Math.floor(remaining.value/60)%60,remaining.value%60]);
 const dateText = computed(() => props.wedding.wedding_date ? new Intl.DateTimeFormat('en-US',{dateStyle:'long',timeZone:'Asia/Manila'}).format(new Date(props.wedding.wedding_date+'T12:00:00+08:00')) : 'Date to follow');
-let observer, timer;
+let observer, timer, openingTimer;
 const motion = () => !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 function openInvitation(skip = false) {
-  if (opened.value) return;
+  const alreadyOpened = opened.value;
   opened.value = true;
-  nextTick(() => {
-    if (!skip && motion() && root.value) root.value.querySelector('.envelope')?.animate([{transform:'scale(1)'},{transform:'scale(.94)',opacity:.65}],{duration:650,easing:'ease-in-out',fill:'forwards'});
+  window.clearTimeout(openingTimer);
+  const reveal = () => {
     hero.value?.focus({preventScroll:true});
     hero.value?.scrollIntoView({behavior:skip || !motion() ? 'instant' : 'smooth',block:'start'});
+  };
+  nextTick(() => {
+    if (skip || alreadyOpened || !motion()) reveal();
+    else openingTimer = window.setTimeout(reveal, 750);
   });
 }
 function showPhoto(photo) {
@@ -43,7 +47,7 @@ onMounted(() => {
   },{threshold:.15});
   root.value?.querySelectorAll('[data-reveal]').forEach(el => observer.observe(el));
 });
-onBeforeUnmount(() => { observer?.disconnect(); if(timer) window.clearInterval(timer); });
+onBeforeUnmount(() => { observer?.disconnect(); window.clearTimeout(openingTimer); if(timer) window.clearInterval(timer); });
 </script>
 <template>
   <div ref="root" class="wedding-art">
