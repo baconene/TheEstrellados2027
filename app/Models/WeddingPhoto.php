@@ -28,10 +28,11 @@ class WeddingPhoto extends Model
     public static function forDisplay(): array
     {
         return static::query()->whereIn('slot', array_keys(static::SLOTS))
-            ->get(['slot', 'caption', 'updated_at'])->keyBy('slot')
+            ->get(['slot', 'caption', 'mime', 'updated_at'])->keyBy('slot')
             ->map(fn ($photo) => [
                 'url' => route('wedding.artwork', ['slot' => $photo->slot, 'v' => $photo->updated_at?->timestamp]),
                 'caption' => $photo->caption,
+                'is_sample' => $photo->mime === 'sample-artwork',
             ])->all();
     }
 }

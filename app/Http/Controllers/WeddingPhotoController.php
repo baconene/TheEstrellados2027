@@ -11,6 +11,14 @@ class WeddingPhotoController extends Controller
     {
         abort_unless(array_key_exists($slot, WeddingPhoto::SLOTS), 404);
         $photo = WeddingPhoto::findOrFail($slot);
+        if ($photo->mime === 'sample-artwork') {
+            return response()->file(public_path('wedding-samples/'.$slot.'.svg'), [
+                'Content-Type' => 'image/svg+xml',
+                'Cache-Control' => 'no-store',
+                'X-Content-Type-Options' => 'nosniff',
+                'Content-Security-Policy' => "default-src 'none'; sandbox",
+            ]);
+        }
         abort_unless(in_array($photo->mime, ['image/jpeg', 'image/png', 'image/webp'], true), 404);
         $bytes = base64_decode($photo->photo, true);
         abort_if($bytes === false, 404);
