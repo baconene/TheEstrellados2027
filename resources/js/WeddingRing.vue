@@ -1,6 +1,7 @@
 <script setup>
 import {ref,onMounted,onBeforeUnmount} from 'vue';
 const canvas=ref(null), failed=ref(false);
+const mobile=window.matchMedia('(pointer: coarse)').matches;
 let gl,program,buffer,frame=0,resizeObserver,motion,angle=.55,target=.55,last=0,locations,count=0,disposed=false;
 const vertex=`
 attribute vec3 aPosition;
@@ -37,7 +38,7 @@ void main(){
   gl_FragColor=vec4(clamp(gold,0.,1.),1.);
 }`;
 function mesh(){
-  const data=[],M=72,N=24;
+  const data=[],M=mobile?36:64,N=mobile?12:20;
   function point(i,j){
     const u=i/M*Math.PI*2,v=j/N*Math.PI*2;
     const cu=Math.cos(u),su=Math.sin(u),cv=Math.cos(v),sv=Math.sin(v);
@@ -84,21 +85,22 @@ function draw(){
 }
 function size(){
   if(!canvas.value||failed.value)return;
-  const el=canvas.value,ratio=Math.min(window.devicePixelRatio||1,1.8);
+  const el=canvas.value,ratio=Math.min(window.devicePixelRatio||1,mobile?1:1.6);
   const w=Math.max(1,Math.round(el.clientWidth*ratio)),h=Math.max(1,Math.round(el.clientHeight*ratio));
   if(el.width!==w||el.height!==h){el.width=w;el.height=h;}
   draw();
 }
 function tick(now){
   frame=0;if(disposed||failed.value)return;
-  const dt=last?Math.min(50,now-last):16.7;last=now;
+  if(mobile&&last&&now-last<30){frame=requestAnimationFrame(tick);return;}
+  const dt=last?Math.min(66,now-last):16.7;last=now;
   const diff=target-angle;
   angle=Math.abs(diff)<.002?target:angle+diff*(1-Math.exp(-dt/155));
   draw();
   if(angle!==target)frame=requestAnimationFrame(tick);
 }
 function scroll(){
-  if(disposed||failed.value)return;
+  if(disposed||failed.value||document.hidden)return;
   target=motion?.matches? .55 : .55+window.scrollY/Math.max(window.innerHeight,1)*Math.PI*1.15;
   if(motion?.matches){angle=target;if(frame)cancelAnimationFrame(frame);frame=0;draw();return;}
   if(!frame){last=0;frame=requestAnimationFrame(tick);}
@@ -131,6 +133,6 @@ onBeforeUnmount(()=>{
 .ring-ornament{position:fixed;left:clamp(0px,.65vw,8px);top:calc(72px + env(safe-area-inset-top,0px));width:clamp(72px,10vw,138px);aspect-ratio:1;z-index:8;pointer-events:none;filter:drop-shadow(0 9px 7px #6b4a2325);animation:ring-in 1s cubic-bezier(.16,1,.3,1) both}
 canvas{width:100%;height:100%;display:block}.ring-fallback{position:absolute;inset:20%;border:clamp(6px,1vw,12px) solid #b88d45;border-radius:50%;transform:rotate(-27deg) scaleX(.8);box-shadow:inset 2px 2px 4px #68471c,0 0 0 2px #f6dc93,3px 4px 2px #795d2d;background:transparent}
 @keyframes ring-in{from{opacity:0;translate:-10px 8px}to{opacity:1;translate:0 0}}
-@media(max-width:680px){.ring-ornament{width:62px;left:0;top:calc(67px + env(safe-area-inset-top,0px));z-index:4;opacity:.94;filter:drop-shadow(0 3px 3px #6b4a2325)}}
+@media(max-width:680px){.ring-ornament{width:62px;left:0;top:calc(67px + env(safe-area-inset-top,0px));z-index:4;opacity:.94;filter:none}}
 @media(prefers-reduced-motion:reduce){.ring-ornament{animation:none}}
 </style>
