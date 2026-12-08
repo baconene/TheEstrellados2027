@@ -1,5 +1,6 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import WeddingRing from './WeddingRing.vue';
 const props = defineProps({ wedding: Object, guest: String, forceOpen: Boolean });
 const storageKey = 'estrellados:opened:v3:' + window.location.pathname;
 const readOpened = () => { try { return sessionStorage.getItem(storageKey); } catch { return null; } };
@@ -14,7 +15,10 @@ const closing = ref(false);
 const opening = ref(false);
 const activePhoto = ref(null);
 const dialog = ref(null);
-let timer, observer, scrollFrame;
+let timer, observer, scrollFrame, motionQuery;
+let visibleChapters = new Set();
+let drift = new WeakMap();
+let lastFrame = 0;
 const artwork = computed(() => props.wedding.artwork || {});
 const original = computed(() => props.wedding.photo_url ? {url:props.wedding.photo_url,caption:'Wedding artwork'} : null);
 const couple = computed(() => artwork.value.collage && !artwork.value.collage.is_sample ? artwork.value.collage : original.value || artwork.value.collage);
@@ -33,15 +37,20 @@ const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matc
 function remember(value='1'){try{sessionStorage.setItem(storageKey,value)}catch{}}
 function setupChapters(){
   observer?.disconnect();
+  visibleChapters.clear();
+  drift = new WeakMap();
   if (!story.value || !('IntersectionObserver' in window)) return;
   observer = new IntersectionObserver(entries => {
-    for(const entry of entries){
-      if(entry.isIntersecting) {
+    for (const entry of entries) {
+      if (entry.isIntersecting) {
         entry.target.classList.add('revealed');
-        step.value=Number(entry.target.dataset.chapter);
+        visibleChapters.add(entry.target);
+      } else {
+        visibleChapters.delete(entry.target);
       }
     }
-  },{threshold:.32});
+    updateScroll();
+  }, {rootMargin:'8% 0px 8% 0px',threshold:0});
   story.value.querySelectorAll('[data-chapter]').forEach(el=>observer.observe(el));
 }
 function openEnvelope(){
@@ -52,7 +61,7 @@ function openEnvelope(){
     stage.value='story';opening.value=false;await nextTick();
     window.scrollTo({top:0,behavior:'instant'});
     setupChapters();story.value?.focus({preventScroll:true});
-  },reduced()?0:950);
+  },reduced()?0:1300);
 }
 function closeEnvelope(){
   if(closing.value)return;
@@ -63,30 +72,67 @@ function closeEnvelope(){
     stage.value='sealed';step.value=0;opening.value=false;closing.value=false;
     await nextTick();window.scrollTo({top:0,behavior:'instant'});
     envelope.value?.focus({preventScroll:true});
-  },reduced()?0:1900);
+  },reduced()?0:2100);
 }
 function showPhoto(photo){activePhoto.value=photo;nextTick(()=>dialog.value?.showModal());}
 function setScroll(){document.documentElement.classList.toggle('invitation-locked',stage.value==='sealed'||closing.value);}
 function updateScroll(){
-  if(scrollFrame)return;
-  scrollFrame=requestAnimationFrame(()=>{
-    scrollFrame=null;
-    if(stage.value!=='story'||!story.value||reduced())return;
-    const h=window.innerHeight || 1;
-    for(const node of story.value.querySelectorAll('[data-chapter]')){
-      const box=node.getBoundingClientRect();
-      if(box.bottom<0||box.top>h)continue;
-      const offset=Math.max(-1,Math.min(1,(box.top+box.height/2-h/2)/h));
-      node.style.setProperty('--drift', (offset*28)+'px');
-    }
-  });
+  if (!scrollFrame && stage.value==='story' && !closing.value) {
+    lastFrame=0;
+    scrollFrame=requestAnimationFrame(animateChapters);
+  }
+}
+function animateChapters(now){
+  scrollFrame=null;
+  if(stage.value!=='story'||!story.value||closing.value)return;
+  const h=window.innerHeight || 1;
+  const dt=lastFrame?Math.min(50,now-lastFrame):16.7;
+  lastFrame=now;
+  const blend=1-Math.exp(-dt/120);
+  let unsettled=false, nearest=Infinity, selected=step.value;
+  const updates=[];
+  for(const node of visibleChapters){
+    const box=node.getBoundingClientRect();
+    const distance=Math.abs(box.top+box.height/2-h/2);
+    if(distance<nearest){nearest=distance;selected=Number(node.dataset.chapter);}
+    const offset=Math.max(-1,Math.min(1,(box.top+box.height/2-h/2)/h));
+    const target=reduced()?0:offset*20;
+    const previous=drift.get(node)??0;
+    const value=Math.abs(target-previous)<.12?target:previous+(target-previous)*blend;
+    drift.set(node,value);
+    updates.push([node,value]);
+    if(value!==target)unsettled=true;
+  }
+  for(const [node,value] of updates)node.style.setProperty('--drift',value.toFixed(2)+'px');
+  if(selected!==step.value)step.value=selected;
+  if(unsettled)scrollFrame=requestAnimationFrame(animateChapters);
+}
+function onMotionChange(){
+  if(reduced()){
+    for(const node of story.value?.querySelectorAll('[data-chapter]')||[])node.style.setProperty('--drift','0px');
+    drift=new WeakMap();
+  }
+  updateScroll();
 }
 watch([stage,closing],setScroll);
-onMounted(()=>{setScroll();if(props.forceOpen&&remembered!=='closed')remember();window.addEventListener('scroll',updateScroll,{passive:true});});
-onBeforeUnmount(()=>{window.clearTimeout(timer);observer?.disconnect();if(scrollFrame)cancelAnimationFrame(scrollFrame);document.documentElement.classList.remove('invitation-locked');window.removeEventListener('scroll',updateScroll);});
+onMounted(()=>{
+  setScroll();if(props.forceOpen&&remembered!=='closed')remember();
+  motionQuery=window.matchMedia('(prefers-reduced-motion: reduce)');
+  motionQuery.addEventListener?.('change',onMotionChange);
+  window.addEventListener('scroll',updateScroll,{passive:true});
+  window.addEventListener('resize',updateScroll,{passive:true});
+});
+onBeforeUnmount(()=>{
+  window.clearTimeout(timer);observer?.disconnect();visibleChapters.clear();
+  if(scrollFrame)cancelAnimationFrame(scrollFrame);
+  motionQuery?.removeEventListener?.('change',onMotionChange);
+  document.documentElement.classList.remove('invitation-locked');
+  window.removeEventListener('scroll',updateScroll);window.removeEventListener('resize',updateScroll);
+});
 </script>
 <template>
-  <div ref="root" class="experience">
+  <div ref="root" class="experience" :class="{ 'ring-visible':stage!=='sealed' && !closing }">
+    <WeddingRing v-if="stage!=='sealed' && !closing" />
     <section v-if="stage==='sealed'" class="sealed-scene" aria-label="Sealed wedding invitation">
       <button ref="envelope" type="button" class="sealed-envelope" :class="{opening}" :disabled="opening" aria-label="Open wedding invitation" @click="openEnvelope">
         <span class="envelope-back"></span>
@@ -114,8 +160,8 @@ onBeforeUnmount(()=>{window.clearTimeout(timer);observer?.disconnect();if(scroll
         <div class="chapter-layout">
           <div class="chapter-art">
             <span class="paper-scrap one"></span><span class="paper-scrap two"></span><span class="chapter-number">0{{ i+1 }}</span>
-            <figure v-if="chapter.photo" class="story-photo"><img :src="chapter.photo.url" :alt="chapter.photo.is_sample?'Temporary stock wedding photograph':chapter.photo.caption||'Wedding photograph'" referrerpolicy="no-referrer" :loading="i===0?'eager':'lazy'"><figcaption v-if="chapter.photo.is_sample">Sample photography</figcaption></figure>
-            <figure v-if="chapter.detail" class="detail-photo"><img :src="chapter.detail.url" :alt="chapter.detail.is_sample?'Temporary stock wedding photograph':chapter.detail.caption||'Wedding detail'" referrerpolicy="no-referrer" loading="lazy"><figcaption v-if="chapter.detail.is_sample">Sample</figcaption></figure>
+            <figure v-if="chapter.photo" class="story-photo crumpled-photo"><img :src="chapter.photo.url" :alt="chapter.photo.is_sample?'Temporary stock wedding photograph':chapter.photo.caption||'Wedding photograph'" referrerpolicy="no-referrer" :loading="i===0?'eager':'lazy'"><figcaption v-if="chapter.photo.is_sample">Sample photography</figcaption></figure>
+            <figure v-if="chapter.detail" class="detail-photo crumpled-photo"><img :src="chapter.detail.url" :alt="chapter.detail.is_sample?'Temporary stock wedding photograph':chapter.detail.caption||'Wedding detail'" referrerpolicy="no-referrer" loading="lazy"><figcaption v-if="chapter.detail.is_sample">Sample</figcaption></figure>
             <div v-if="!chapter.photo" class="art-monogram">J &amp; C</div>
             <span class="paper-tape"></span>
           </div>
@@ -128,9 +174,9 @@ onBeforeUnmount(()=>{window.clearTimeout(timer);observer?.disconnect();if(scroll
       <div class="opened-envelope" aria-hidden="true"><div class="open-flap"></div><div class="open-pocket"></div><span>JC</span></div>
       <div class="letter-sheet">
         <div class="letter-heading"><p class="eyebrow">The Estrellados · Wedding invitation</p><p class="letter-monogram">J <i>&amp;</i> C</p><p v-if="guest" class="guest-salutation">Dear {{ guest }},</p><p class="eyebrow">Together with their families</p><h1>Jericho <i>&amp; Camille</i></h1><p class="letter-message">{{ wedding.invitation_message || 'Joyfully invite you to celebrate their wedding and share in the beginning of their next chapter.' }}</p><div class="letter-date">{{ date }}<small>{{ ceremony }}</small></div><p v-if="wedding.ceremony_venue">{{ wedding.ceremony_venue }}</p><p v-if="wedding.ceremony_address" class="address">{{ wedding.ceremony_address }}</p><p class="scroll-letter" aria-hidden="true">Unfold the details ↓</p></div>
-        <figure v-if="couple" class="letter-image"><img :src="couple.url" :alt="couple.is_sample?'Temporary stock wedding photograph':couple.caption||'Wedding artwork'" referrerpolicy="no-referrer"><figcaption v-if="couple.is_sample">Sample photography</figcaption></figure>
+        <figure v-if="couple" class="letter-image crumpled-photo"><img :src="couple.url" :alt="couple.is_sample?'Temporary stock wedding photograph':couple.caption||'Wedding artwork'" referrerpolicy="no-referrer"><figcaption v-if="couple.is_sample">Sample photography</figcaption></figure>
         <div id="letter-details" class="letter-details"><slot/></div>
-        <section v-if="gallery.length" class="letter-gallery"><p class="eyebrow">In photographs</p><h2>Little pieces <i>of us.</i></h2><div class="gallery-grid"><button v-for="photo in gallery" :key="photo.url" type="button" @click="showPhoto(photo)"><img :src="photo.url" :alt="photo.is_sample?'Temporary stock wedding photograph':photo.caption||'Wedding photograph'" referrerpolicy="no-referrer" loading="lazy"><small v-if="photo.is_sample">Sample</small><small v-else-if="photo.caption">{{ photo.caption }}</small></button></div></section>
+        <section v-if="gallery.length" class="letter-gallery"><p class="eyebrow">In photographs</p><h2>Little pieces <i>of us.</i></h2><div class="gallery-grid"><button class="crumpled-photo" v-for="photo in gallery" :key="photo.url" type="button" @click="showPhoto(photo)"><img :src="photo.url" :alt="photo.is_sample?'Temporary stock wedding photograph':photo.caption||'Wedding photograph'" referrerpolicy="no-referrer" loading="lazy"><small v-if="photo.is_sample">Sample</small><small v-else-if="photo.caption">{{ photo.caption }}</small></button></div></section>
         <section class="letter-signoff"><img v-if="artwork.closing" :src="artwork.closing.url" :alt="artwork.closing.is_sample?'Temporary stock wedding photograph':'Wedding photograph'" referrerpolicy="no-referrer" loading="lazy"><p class="eyebrow" v-if="artwork.closing?.is_sample">Sample photography</p><p>With love,</p><h2>Jericho <i>&amp; Camille</i></h2><button type="button" class="close-envelope" :disabled="closing" @click="closeEnvelope">Close the envelope <span aria-hidden="true">✧</span></button></section>
       </div>
       <dialog ref="dialog" class="photo-dialog" @close="activePhoto=null"><button type="button" @click="dialog.close()">Close ×</button><img v-if="activePhoto" :src="activePhoto.url" :alt="activePhoto.is_sample?'Temporary stock wedding photograph':activePhoto.caption||'Wedding photograph'" referrerpolicy="no-referrer"></dialog>
@@ -221,5 +267,34 @@ html.invitation-locked,html.invitation-locked body{overflow:hidden}
 @keyframes seal-back{0%,70%{opacity:0}95%,100%{opacity:1}}
 @media(max-width:680px){.story-chapter{padding:20px 12px 62px;min-height:calc(100svh - 62px)}.story-chapter .chapter-art{height:min(47svh,390px)}.chapter-copy{padding:8px 8px 0}.experience{background-size:auto 100svh;background-repeat:repeat-y}.sealed-envelope{width:min(570px,90vw)}}
 @media(prefers-reduced-motion:reduce){.story-chapter .chapter-art{transform:none}.story-chapter .chapter-copy,.story-chapter .chapter-art,.story-chapter.revealed .story-photo,.scroll-cue span,.closing-paper,.closing-envelope .envelope-fold,.closing-envelope .envelope-seal{animation:none!important;transition:none!important}}
+
+
+/* Coordinated reveal and independently damped scroll movement. */
+.experience{--ease-out:cubic-bezier(.16,1,.3,1);--ease-fold:cubic-bezier(.65,0,.22,1);overflow:clip}
+.envelope-fold{transition:transform .82s var(--ease-fold),opacity .35s ease}
+.envelope-insert{transition:transform .78s .38s var(--ease-out)}
+.envelope-seal{transition:opacity .25s ease,scale .4s var(--ease-out)}
+.opening .envelope-fold{z-index:3;transform:rotateX(178deg)}
+.opening .envelope-title{transition:opacity .18s ease}
+.story-chapter .chapter-copy,.story-chapter .chapter-art{animation:none;transition:none}
+.story-chapter .chapter-art{transform:translate3d(0,var(--drift,0px),0)}
+.story-chapter.revealed .chapter-copy{animation:copy-reveal .95s .12s var(--ease-out) both}
+.story-chapter.revealed .story-photo{animation:crumple-unfold 1.12s var(--ease-out) both}
+.story-chapter.revealed .detail-photo{animation:detail-unfold .95s .16s var(--ease-out) both}
+@keyframes copy-reveal{from{opacity:0;transform:translate3d(0,18px,0)}to{opacity:1;transform:none}}
+@keyframes crumple-unfold{0%{opacity:0;translate:0 28px;scale:.88 .82;rotate:8deg;clip-path:polygon(12% 10%,85% 4%,100% 30%,92% 85%,68% 98%,8% 89%,0 48%)}65%{opacity:1;translate:0 -3px;scale:1.018 1.01;rotate:-1deg;clip-path:polygon(0 0,100% 0,100% 25%,100% 100%,65% 100%,0 100%,0 50%)}100%{opacity:1;translate:0 0;scale:1;rotate:0;clip-path:polygon(0 0,100% 0,100% 25%,100% 100%,65% 100%,0 100%,0 50%)}}
+@keyframes detail-unfold{from{opacity:0;translate:0 16px;scale:.9;rotate:6deg}to{opacity:1;translate:0 0;scale:1;rotate:0}}
+.crumpled-photo{isolation:isolate;background-color:#fdfaf3;background-image:url('/wedding-samples/crumpled-paper.svg');background-size:100% 100%;box-shadow:1px 5px 8px #3b302225,0 18px 35px #3b30221c}
+.letter-image.crumpled-photo,.gallery-grid .crumpled-photo{position:relative}
+.crumpled-photo::after{content:'';position:absolute;inset:0;z-index:2;background:url('/wedding-samples/crumpled-paper.svg') center/100% 100% no-repeat;mix-blend-mode:multiply;opacity:.31;pointer-events:none}
+.story-chapter.revealed .crumpled-photo::after{animation:crease-soften 1.12s var(--ease-out) both}
+@keyframes crease-soften{from{opacity:.82}to{opacity:.31}}
+.letter-sheet{animation:letter-rise .95s var(--ease-out) both}
+.closing-envelope .envelope-fold{animation:fold-shut 2.1s var(--ease-fold) both}
+.closing-envelope .envelope-seal,.closing-envelope .envelope-title,.closing-envelope .tap-label,.closing-envelope .envelope-recipient{animation:seal-back 2.1s var(--ease-out) both}
+.closing-paper{animation:paper-fold 2.1s var(--ease-fold) both}
+@media(min-width:1050px){.ring-visible .story-chapter .chapter-layout{width:min(calc(100% - 170px),880px);margin-left:max(155px,calc((100% - 880px)/2));margin-right:auto}.ring-visible .opened-experience{width:min(850px,calc(100% - 210px));margin-left:max(175px,calc((100% - 850px)/2));margin-right:auto}}
+@media(max-width:680px){.ring-visible .story-chapter .chapter-layout{padding-left:24px}.story-chapter .chapter-copy{padding-left:10px}.crumpled-photo::after{opacity:.25}}
+@media(prefers-reduced-motion:reduce){.story-chapter.revealed .chapter-copy,.story-chapter.revealed .story-photo,.story-chapter.revealed .detail-photo,.story-chapter.revealed .crumpled-photo::after{animation:none!important}.story-chapter .chapter-art{transform:none!important}.crumpled-photo::after{opacity:.25}}
 
 </style>
